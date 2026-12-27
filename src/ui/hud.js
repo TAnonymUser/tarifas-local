@@ -92,7 +92,7 @@ export class Hud {
     this.tk.dataset.state = state;
     const tap = key === 'Tap', new_ = !this.spoken; // spelled out until it has been done once
     this.spoken ||= state === 'answering';
-    const say = { unpaid: 'Μιλήστε στον πελάτη <i>με πάσο</i>', new: tap ? 'Μιλήστε στον πελάτη' : 'Κρατήστε και μιλήστε στον πελάτη', asked: tap ? 'Απαντήστε στον πελάτη' : 'Κρατήστε και απαντήστε', quiet: 'Δώστε μικρόφωνο', listening: new_ ? (tap ? 'Σας ακούει, πατήστε στο τέλος' : 'Σας ακούει, αφήστε το στο τέλος') : 'Σας ακούει', thinking: '…' }[state] || (!new_ || tap ? 'Μιλήστε' : 'Κρατήστε και μιλήστε');
+    const say = { driver: tap ? 'Μίλα στον πελάτη' : 'Κράτα για να μιλήσεις', opening: 'Ανοίγει το μικρόφωνο…', unpaid: 'Μιλήστε στον πελάτη <i>με πάσο</i>', new: tap ? 'Μιλήστε στον πελάτη' : 'Κρατήστε και μιλήστε στον πελάτη', asked: tap ? 'Απαντήστε στον πελάτη' : 'Κρατήστε και απαντήστε', quiet: 'Δώστε μικρόφωνο', listening: new_ ? (tap ? 'Σας ακούει, πατήστε στο τέλος' : 'Σας ακούει, αφήστε το στο τέλος') : 'Σας ακούει', thinking: '…' }[state] || (!new_ || tap ? 'Μιλήστε' : 'Κρατήστε και μιλήστε');
     this.tk.querySelector('kbd').textContent = key;
     this.tk.querySelector('.hold b').innerHTML = say;
   }
@@ -614,6 +614,7 @@ export class PaperMap {
   }
   toggle(on = !this.open) {
     this.open = on;
+    if (this.moveCab && !on) this.pinned = null, this.jump.hidden = true;
     this.rested = false; // see free
     this.fingers.clear();
     clearTimeout(this.later);
@@ -659,6 +660,12 @@ export class PaperMap {
   /** A tap on the paper. With a GPS and nobody in the back that is where it leads to, and a tap on the pin takes it out again. */
   pin(u, v) {
     const { guide, view } = this, box = this.c.getBoundingClientRect(), x = view.x + (u - box.x - box.width / 2) / view.k, z = view.z + (v - box.y - box.height / 2) / view.k;
+    if (this.moveCab) {
+      if (this.jump.disabled) return;
+      this.pinned = { x, z };
+      this.jump.hidden = false;
+      return this.draw();
+    }
     if (!guide?.free) return;
     if (guide.goal && Math.hypot(guide.goal.px - x, guide.goal.pz - z) * view.k < FINGER) return guide.clear(), this.draw();
     const mine = (this.pinned = { x, z, el: '' }); // at once: its streets may take a while
@@ -759,11 +766,11 @@ export class PaperMap {
       g.fillStyle = PLATE.ink;
       g.fillText(c.licence, a, b + 1);
     }
-    if (this.guide && !this.here) cab(g, (this.car.x - x) * k + W / 2, (this.car.z - z) * k + H / 2, this.car.h, 0.7); // it knows where it is
+    if ((this.guide || this.moveCab) && !this.here) cab(g, (this.car.x - x) * k + W / 2, (this.car.z - z) * k + H / 2, this.car.h, 0.7);
   }
   /** What the GPS has in mind, in pen: the way, and the pin that the driver has put there. */
   way(g, X, Z) {
-    const { guide } = this, line = guide.line(), pin = this.pinned || (guide.goal && { x: guide.goal.px, z: guide.goal.pz, el: guide.goal.street });
+    const { guide } = this, line = this.moveCab ? [] : guide.line(), pin = this.pinned || (!this.moveCab && guide.goal && { x: guide.goal.px, z: guide.goal.pz, el: guide.goal.street });
     g.strokeStyle = PEN;
     g.lineWidth = 4.5;
     g.globalAlpha = 0.8;
@@ -771,7 +778,7 @@ export class PaperMap {
     for (let i = 0; i < line.length; i += 2) g.lineTo(X(line[i]), Z(line[i + 1]));
     g.stroke();
     g.globalAlpha = 1;
-    if (!pin || !guide.free) return;
+    if (!pin || (!this.moveCab && !guide.free)) return;
     const a = X(pin.x), b = Z(pin.z);
     g.beginPath(), g.moveTo(a, b), g.lineTo(a, b - 24), g.stroke();
     g.fillStyle = PEN;
@@ -792,7 +799,7 @@ export class PaperMap {
     for (const s of this.ranks?.() || []) rank(g, X(s.x), Z(s.z), k);
     for (const { mid, title } of this.nav.shut.on) this.label(g, title, X(mid.x), Z(mid.z) - 24, '#b3261e');
     this.led = this.guide?.routes;
-    if (this.guide) this.way(g, X, Z);
+    if (this.guide || this.moveCab) this.way(g, X, Z);
     if (this.mark) {
       // the passenger circles the place in pen
       const a = X(this.mark.x), b = Z(this.mark.z);
@@ -836,9 +843,10 @@ export class PaperMap {
       g.fillStyle = colour;
       g.fillText(t, 16, low);
     };
-    if (this.guide?.free && !this.guide.goal && !this.pinned) say('Πατήστε όπου θέλετε να σας πάει το GPS', touch ? 108 : H - 59, PEN);
+    if (this.moveCab) say('Πάτησε σε έναν δρόμο για να μεταφέρεις το ταξί', touch ? 108 : H - 59, PEN);
+    else if (this.guide?.free && !this.guide.goal && !this.pinned) say('Πατήστε όπου θέλετε να σας πάει το GPS', touch ? 108 : H - 59, PEN);
     // many wait for themselves to show up on it, because the others do. Whoever looks at the one in /admin is not on it
-    if (this.car && !this.guide && !this.here) say('Ο χάρτης δεν δείχνει πού είστε', touch ? 108 : H - 59, '#16150f');
+    if (this.car && !this.guide && !this.moveCab && !this.here) say('Ο χάρτης δεν δείχνει πού είστε', touch ? 108 : H - 59, '#16150f');
     if (this.known.on.size && this.known.ready) {
       const { n, of } = this.known;
       const many = n === 1 ? 'ένας δρόμος' : `${n} δρόμοι`;

@@ -205,12 +205,15 @@ function markings(c, ox, oz) {
     const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1;
     const nx = (-dz / l) * w, nz = (dx / l) * w;
     const tip = M[o + 5] & POINT ? 0.02 : 1; // an arrow ends in one
+    // Keep a single batch. A white divider carries its distance along the
+    // dash (4..5) so the paint shader can locate the reflective stud.
+    const yellow = M[o + 5] & 1, dash = !yellow && M[o + 4] === 12 && l > 2.4 && l < 3.6;
     [[ax - nx, az - nz], [bx - nx * tip, bz - nz * tip], [bx + nx * tip, bz + nz * tip], [ax + nx, az + nz]].forEach(([x, z], i) => {
       const v = k * 4 + i;
       pos[v * 3] = x;
       pos[v * 3 + 1] = H(ox + x, oz + z) + 0.018 + up(k, i);
       pos[v * 3 + 2] = z;
-      typ[v] = M[o + 5] & 1;
+      typ[v] = yellow ? 1 : M[o + 4] === 50 ? 2 : dash ? 4 + (i === 1 || i === 2 ? 1 : 0) : 0;
     });
     idx.set([k * 4, k * 4 + 2, k * 4 + 1, k * 4, k * 4 + 3, k * 4 + 2], k * 6);
   }

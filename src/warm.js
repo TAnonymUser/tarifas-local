@@ -259,12 +259,12 @@ async function taken(gl) {
 
 /** Large pictures, as soon as they are finished: until the card has them they lie in the page's own memory, a hundred megabytes on a phone, and that while everything else is being made.
     One layer after the other, and each only when the card has taken the one before: while it makes shaders it takes nothing, and the page would stand still until all of them are there. */
-export async function handEarly(renderer, large) {
+export async function handEarly(renderer, large, apple = APPLE) {
   const gl = renderer.getContext();
   for (const some of large) for (const t of (await some) ?? []) {
     sent.add(t);
     await breathe();
-    if (APPLE || !t.isDataArrayTexture) { // there the shaders come afterwards
+    if (apple || !t.isDataArrayTexture) { // there the shaders come afterwards
       renderer.initTexture(t), await breath(30);
       continue;
     }

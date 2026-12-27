@@ -29,6 +29,9 @@
     }
   },
   "scripts": {
+    "setup:voice": "bash tools/install-voice.sh",
+    "build:local": "npm run build && node tools/local-cities.mjs",
+    "local": "node tools/local.mjs",
     "predev": "node tools/db.mjs && node tools/pieces.mjs",
     "dev": "next dev -H localhost -p 5180",
     "build": "node tools/db.mjs && node tools/pieces.mjs all && next build",

@@ -142,7 +142,18 @@ test('a large picture goes to the card layer by layer, the next one when the las
     initTexture(x) { did.push([...x.layerUpdates]), x.clearLayerUpdates(), x.onUpdate?.(x); },
   };
   t.generateMipmaps = true, t.onUpdate = () => did.push('let go');
-  await handEarly(renderer, [null, Promise.resolve([t])]);
+  await handEarly(renderer, [null, Promise.resolve([t])], false);
   assert.deepEqual(did, [[0], 'taken', [1], 'taken', [2], 'taken', 'its own', 'smaller ones', 'let go', 'taken']);
   assert.equal(t.mipmapsAutoUpdate, false, 'or the smaller ones are made after every layer');
+});
+
+test('Apple devices send a whole array before compiling the shaders', async () => {
+  const t = new THREE.DataArrayTexture(new Uint8Array(12), 1, 1, 3), calls = [];
+  t.onUpdate = () => calls.push('released');
+  await handEarly({ getContext: () => ({}), initTexture(x) {
+    assert.equal(x, t);
+    calls.push([...x.layerUpdates]);
+    x.onUpdate(x);
+  } }, [[t]], true);
+  assert.deepEqual(calls, [[], 'released']);
 });

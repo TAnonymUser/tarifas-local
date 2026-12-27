@@ -4,11 +4,13 @@ import { BLACK, BOTH, COACH, Flow, HALF, LENS, LORRY, MOTO, POLICE, REFUSE, TROL
 import { fromBits } from '../game/decks.js';
 import { DECK, LIT } from '../game/wire.js';
 import { Hazards } from './hazard.js';
+import { AMBULANCE } from '../game/incidents.js';
 import { POLES, says } from './heavy.js';
 import { pack, SPRUNG, STIFF, sway, wheels } from './sway.js';
 import { delay, easing, heard, settle, turn, where } from './track.js';
 import { CAB, POLICE as FORCED, PRIVATE, mount, plate } from './plates.js';
-import { paintOf } from './vehicles.js';
+import { TAXI, paintOf } from './vehicles.js';
+import { PAINT } from '../cab/tuning.js';
 import { PLATES } from '../level.js';
 
 const _m = new THREE.Matrix4(), _t = new THREE.Matrix4(), _s = new THREE.Matrix4(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _r = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -91,7 +93,7 @@ export class Traffic extends Flow {
     if (now - (this.walked || 0) < 250) return;
     this.walked = now;
     const { x, z } = this.playerAt, on = [...(this.people?.walkers || []), ...(this.people?.others || [])].filter((w) => w.on && Math.hypot(w.x - x, w.z - z) < ZEBRA).slice(0, 8);
-    if (on.length || this.walking) this.tell?.({ t: 'walk', at: on.map((w) => [+w.x.toFixed(1), +w.z.toFixed(1), +w.h.toFixed(2), +w.v.toFixed(1)]) });
+    if (on.length || this.walking) this.tell?.({ t: 'walk', at: on.map((w) => [+w.x.toFixed(1), +w.z.toFixed(1), +w.h.toFixed(2), +(w.pace ?? w.v).toFixed(1)]) });
     this.walking = on.length > 0;
   }
   /** On our own again. keep: the cars around us stay and drive on by themselves. */
@@ -134,7 +136,7 @@ export class Traffic extends Flow {
     if (this.shared && (this.quiet += dt) > CUT) this.alone(true); // the city's numbers stay known, in case it was only us
     if (this.shared) this.glide(dt);
     else {
-      const me = Object.assign(this.me, { x: player.x, z: player.z, h: player.h, gaze: player.gaze }), drivers = [me];
+      const me = Object.assign(this.me, { x: player.x, z: player.z, h: player.h, v: player.v, gaze: player.gaze }), drivers = [me];
       if (!this.started) (me.fresh = true), (me.tried = 0), (this.early = 240);
       this.started = true;
       // at first only some of them in each picture, and then the twelve seconds that they have been driving already: all at once would hold the page up
@@ -142,12 +144,22 @@ export class Traffic extends Flow {
       this.fill(drivers, hour);
       if (!me.fresh) for (const end = performance.now() + 20; this.early > 0 && performance.now() < end; this.early--) (this.time = time - this.early / 20), this.step(1 / 20, drivers, wet);
       this.time = time;
+      if (player.events && !this.early) this.events?.update(dt, [player]);
       this.step(dt, drivers, wet);
     }
     const lit = night > 0.25 || wet > 0.4 ? 1 : 0;
     for (const o of others) o.deck = this.nav.decks ? this.nav.decks.follow(o) : 0;
     for (const list of [this.cars, others]) for (const c of list) (c.lights = lit), (c.paint ||= paint(c)), (c.plate ??= plate(c.licence || c.id || c.n || 0, c.taxi ? CAB : c.look === POLICE ? FORCED : PRIVATE));
-    this.draw(dt);
+    // A render-only instance, never added to lanes, collision lists or a clip.
+    let self;
+    if (player.exterior) {
+      self = this.self ??= { kind: 0, taxi: true, look: 0, len: this.vehicles.len[0], hw: .91, plate: plate(5180, CAB), paint: TAXI.clone() };
+      const { x, z, v, h, deck, kit, braking, steer, blink, pos, quat } = player;
+      Object.assign(self, { x, z, v, h, deck, steer, blink, pos, quat, lights: player.highBeam ? 1 : lit, brake: +braking, fine: player.tune.noise < 1 });
+      if (PAINT[kit.paint]) self.paint.set(PAINT[kit.paint]);
+      else self.paint.copy(TAXI);
+    }
+    this.draw(dt, self);
   }
 
   /** A picture with other cars than those that are there now (src/clip). */
@@ -196,12 +208,12 @@ export class Traffic extends Flow {
   /** How high the road is at x, z for c. */
   road(c, x, z) { return this.city.H(x, z) + (this.nav.decks?.at(x, z, c.deck) || 0); }
 
-  draw(dt = 0) {
+  draw(dt = 0, self) {
     const all = (this.lists ??= [...new Set(this.pools.flatMap((p) => (p.list ? [...p.list, ...(p.box || [])] : [])))]);
     for (const p of all) p.n = 0;
     let shades = 0;
     const eye = this.playerAt, on = (this.time * 1.5) % 1 < 0.5;
-    for (const list of [this.choose(eye), this.others, this.posts]) for (const c of list) {
+    for (const list of [self ? [self] : [], this.choose(eye), this.others, this.posts]) for (const c of list) {
       if (c.pool === undefined || c.finer !== c.fine) (c.finer = c.fine), (c.pool = this.vehicles.poolOf(c)), (c.paint = this.vehicles.paintOf(c));
       const full = this.pools[c.pool], cs = Math.cos(c.h), sn = Math.sin(c.h);
       if (!full) continue;
@@ -221,6 +233,7 @@ export class Traffic extends Flow {
       }
       _r.crossVectors(_f, _u);
       _m.makeBasis(_f, _u, _r).setPosition(c.x, y + (c.post ? 0.07 : 0), c.z);
+      if (c === self) _m.makeRotationFromQuaternion(c.quat).setPosition(c.pos);
       if (c.post) _m.multiply(_t.makeRotationX(c.post)); // two wheels on the kerb
       c.stands?.copy(_m); // for an arm out of its window: street/palms.js
       if (full.place) {
@@ -246,8 +259,9 @@ export class Traffic extends Flow {
       if (c.post) this.hazards.flash(_m, this.time);
       this.shade.setMatrixAt(shades++, c.len > 5 ? _t.copy(_m).multiply(_s.makeScale((c.len + 0.5) / 5.1, 1, (c.hw * 2 + 0.7) / 2.5)) : _m);
       // the third: see wheels(). Last number: 1 for a taxi, which is always another player's, plus 2 or 4 while the left or right indicator is lit, or both. For another player: 8 while one can drive through it, 16 while it is taken, and 32 times its licence
-      const own = c.look === POLICE ? 1 + 32 * FORCE : (c.taxi ? 1 : 0) + (c.licence ? (c.ghost ? 8 : 0) + (c.busy ? 16 : 0) + 32 * c.licence : 0);
-      const { steer, dip, roll } = d < SPRUNG ? sway(c, dt) : ((c.body = undefined), STIFF), [lights, brake] = pack(c.lights, c.brake, steer, dip, roll);
+      if (c.look === AMBULANCE) this.hazards.rescue(_m, this.time);
+      const own = c.look === AMBULANCE ? 32 * 126 : c.look === POLICE ? 1 + 32 * FORCE : (c.taxi ? 1 : 0) + (c.licence ? (c.ghost ? 8 : 0) + (c.busy ? 16 : 0) + 32 * c.licence : 0);
+      const { steer, dip, roll } = c === self ? { ...STIFF, steer: c.steer } : d < SPRUNG ? sway(c, dt) : ((c.body = undefined), STIFF), [lights, brake] = pack(c.lights, c.brake, steer, dip, roll);
       p.state.array.set([lights, brake, wheels(c, dt), own + (on ? (c.blink === BOTH ? 6 : c.blink < 0 ? 2 : c.blink > 0 ? 4 : 0) : 0)], i * 4);
       if (p.more) {
         const style = STYLE[c.kind] || 0;

@@ -535,3 +535,17 @@ test('whoever drives fast along an avenue has cars ahead of them as well', { tim
   const still = count(0), fast = count(25);
   assert.ok(still > 8 && fast > still * 0.5, `${still.toFixed(1)} ahead of somebody who stands, ${fast.toFixed(1)} at 90 km/h`);
 });
+
+test('drivers ease off for a pedestrian about to enter their lane, and leave one walking away alone', () => {
+  const observe = (direction) => {
+    const town = lineOf(2, []), flow = new Flow(town, 0), car = put(flow, town.edges[0], 0, 50, 0);
+    car.v = 11;
+    const [x, z] = flow.along(car, 17, [0, 0, 0, 0]);
+    flow.people = { walkers: [{ x, z: z - 3.2, on: true, h: direction * Math.PI / 2, v: 1.5 }] };
+    flow.step(.1, [{ x: 50, z: 50, h: 0, has: 0, want: 0 }], 0);
+    return car;
+  };
+  const approaching = observe(1), leaving = observe(-1);
+  assert.equal(approaching.why, 'crossing');
+  assert.ok(approaching.a < 0 && approaching.a >= -2.8 && leaving.a >= 0);
+});

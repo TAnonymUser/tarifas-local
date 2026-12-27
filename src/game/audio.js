@@ -5,6 +5,9 @@ import { aloud } from './aloud.js';
 import { key, levelled } from './cast.js';
 import { Relay } from './flash.js';
 import { Rain } from './rain.js';
+import { passing } from './passing.js';
+import { motor, tyreSound, windSound } from './motor.js';
+import { AMBULANCE } from './incidents.js';
 const ERT = 'https://radiostreaming.ert.gr/ert-';
 /** What can be heard in every city. */
 const STATE = [
@@ -78,6 +81,7 @@ export class Sound {
   low = 0; // how far the station is turned down for an advert, 0 to 1
   spots = new Set(); // those of one break, each with its own volume
   volume = kept(); // the radio's, which its knob sets; everything else in the cab stays as loud as it is
+  effects = 1;
   report() {} // (what, more): something for the record
   start() {
     if (this.ctx) return this.ctx.resume();
@@ -101,6 +105,7 @@ export class Sound {
     this.master = A.createGain();
     this.master.gain.value = MASTER;
     this.street = A.createGain(); // everything but the voices
+    this.street.gain.value = this.effects;
     this.out.connect(this.street).connect(this.master).connect(A.destination);
     // the passenger: evened out and kept under the ceiling, so that every word is louder than the street
     this.voice = A.createGain();
@@ -125,14 +130,56 @@ export class Sound {
       v.gain.value = g;
       o.connect(v).connect(this.eng);
       o.start();
-      return { o, m };
+      return { o, m, level: v.gain };
     });
+    this.pipe = A.createBiquadFilter();
+    this.pipe.type = 'lowpass';
+    this.pipe.Q.value = 1.8;
+    this.exhaust = A.createGain();
+    this.exhaust.gain.value = 0;
+    this.pipe.connect(this.exhaust).connect(this.out);
+    this.pulses = [.25, .5, 1].map(order => {
+      const osc = A.createOscillator();
+      osc.type = order === .5 ? 'sawtooth' : 'triangle';
+      osc.connect(this.pipe);
+      osc.start();
+      return osc.frequency;
+    });
+    this.siren = A.createOscillator();
+    this.siren.type = 'triangle';
+    this.sirenLevel = A.createGain();
+    this.sirenLevel.gain.value = 0;
+    this.sirenPan = A.createStereoPanner();
+    this.siren.connect(this.sirenLevel).connect(this.sirenPan).connect(this.out);
+    this.siren.start();
     this.road = this.loop('bandpass', 420, 0.6);
     this.wind = this.loop('lowpass', 500, 0.3);
     this.rain = new Rain(A, this.out);
     this.relay = new Relay(A, this.out);
     this.spray = this.loop('bandpass', 700, 0.4);
     this.skid = this.loop('bandpass', 1050, 5);
+    this.intake = this.loop('bandpass', 900, 3.8);
+    this.jet = this.loop('bandpass', 1550, 1.6);
+    // Two short, filtered reflections of the engine and tyres under a covered road.
+    // Voices and the radio stay on their original buses.
+    this.echo = A.createGain();
+    this.echo.gain.value = 0;
+    this.echo.connect(this.out);
+    for (const [seconds, side] of [[.046, -.58], [.081, .58]]) {
+      const delay = A.createDelay(.12), wall = A.createBiquadFilter(), pan = A.createStereoPanner();
+      delay.delayTime.value = seconds;
+      wall.type = 'lowpass';
+      wall.frequency.value = 1240;
+      pan.pan.value = side;
+      for (const source of [this.engLp, this.exhaust, this.road, this.skid]) source.connect(delay);
+      delay.connect(wall).connect(pan).connect(this.echo);
+    }
+    this.byRoad = [-1, 1].map((side) => {
+      const pan = A.createStereoPanner();
+      pan.pan.value = side * .88;
+      pan.connect(this.out);
+      return { side, tyre: this.loop('bandpass', 500, .75, pan) };
+    });
     this.town = this.loop('lowpass', 190, 0.4);
     this.town.gain.value = 0.05;
   }
@@ -140,7 +187,7 @@ export class Sound {
   get now() {
     return this.at ?? this.ctx.currentTime;
   }
-  loop(type, f, q) {
+  loop(type, f, q, output = this.out) {
     const A = this.ctx, s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain();
     s.buffer = this.noise;
     s.loop = true;
@@ -149,30 +196,105 @@ export class Sound {
     b.frequency.value = f;
     b.Q.value = q;
     g.gain.value = 0;
-    s.connect(b).connect(g).connect(this.out);
+    s.connect(b).connect(g).connect(output);
     s.start(0, Math.random() * 2);
     g.filter = b;
     return g;
   }
-  update(car, gas, rain, wet) {
+  update(car, gas, rain, wet, cars) {
     if (!this.ctx) return;
     const t = this.now, set = (p, v) => p.setTargetAtTime(v, t, 0.06);
-    const f = 26 + car.rpm * 21, sp = Math.abs(car.v);
-    for (const { o, m } of this.osc) set(o.frequency, f * m * 1.5);
-    set(this.eng.gain, (0.05 + 0.055 * gas + car.rpm * 0.009) * car.tune.noise);
-    set(this.engLp.frequency, (210 + car.rpm * 105 + gas * 260) * (0.5 + 0.5 * car.tune.noise));
-    const air = this.open || 0; // the driver's window, from 0 to 1
+    const voice = motor(car.kit), sp = Math.abs(car.v);
+    const rate = car.rpm * 1000 / 120 * voice.cylinders;
+    const gate = car.limiter ? (.53 + .47 * Math.cos(t * 61)) : 1;
+    this.osc.forEach(({ o, m, level }, i) => {
+      set(o.frequency, rate * m);
+      if (voice !== this.voiceType) set(level, voice.mix[i]);
+    });
+    this.voiceType = voice;
+    this.pulses.forEach((f, i) => set(f, Math.max(25, rate * .25 * (1 << i))));
+    set(this.pipe.frequency, 94 + car.rpm * 30 + gas * voice.rasp * 110);
+    this.exhaust.gain.setTargetAtTime((.011 + gas * .038) * voice.bass * (car.outside ? 1.9 : .78) * gate, t, .018);
+    if (car.limiter && t - (this.clipped ?? -1) > .093) {
+      this.burst(305, 1.1, .075, .09 * voice.rasp, 'lowpass', 115);
+      this.clipped = t;
+    }
+    const boost = Math.min(1.25, Math.max(0, ((car.kit?.power || 46) - 46) / 59.8));
+    const load = Math.min(1, Math.max(0, (car.rpm - 1.4) * .38)) * gas * boost;
+    // Let off for the gear change and bleed off pressure when lifting the throttle.
+    const up = car.gear > this.gear && sp > 4;
+    if (up) {
+      this.shifted = t;
+      this.burst(165, .8, .10, .12 * gas + .01, 'lowpass', 80);
+    }
+    if ((up || (this.lastGas > .65 && gas <= .65)) && this.pressure > .24 && t - (this.vented ?? -1) > .35) {
+      this.burst(2700, 1.4, .26, .08 * this.pressure, 'bandpass', 620);
+      if (boost > .65) for (let i = 0; i < 4; i++) {
+        this.burst(1600 - i * 155, 4.2, .09, .11 * this.pressure * .74 ** i, 'bandpass', 870 - i * 80, .05 + i * .058 + i * i * .004);
+      }
+      this.vented = t;
+    }
+    if (this.lastGas > .65 && gas <= .65 && car.rpm > 2.2 && voice.rasp > .5) {
+      this.burst(445, 1.35, .15, .16 * voice.rasp, 'lowpass', 102);
+      this.burst(255, .9, .18, .07 * voice.rasp, 'lowpass', 80, .12);
+    }
+    if (car.gear < this.gear && sp > 5) this.burst(340, 1, .17, .065, 'lowpass', 650);
+    if (car.boost && !this.boost) this.burst(480, 1.2, .28, .12, 'bandpass', 2300);
+    this.boost = car.boost;
+    set(this.jet.gain, car.boost ? .068 : 0);
+    set(this.jet.filter.frequency, 1200 + sp * 17);
+    set(this.echo.gain, car.roofed ? .32 : 0);
+    this.gear = car.gear;
+    this.lastGas = gas;
+    const shift = Math.max(0, 1 - (t - (this.shifted ?? -1)) / .18);
+    this.pressure = load * (1 - shift);
+    set(this.intake.gain, .035 * this.pressure);
+    set(this.intake.filter.frequency, 580 + 310 * car.rpm);
+    this.eng.gain.setTargetAtTime((.05 + .055 * gas + car.rpm * .009) * car.tune.noise * (1 - .52 * shift) * gate, t, .016);
+    set(this.engLp.frequency, (172 + car.rpm * 88 + gas * voice.cut * .38) * (.5 + .5 * car.tune.noise) * (car.outside ? 1.65 : .89));
+    const air = car.outside ? .72 : this.open || 0;
     set(this.town.gain, 0.05 + air * 0.07);
-    set(this.road.gain, Math.min(0.11, sp * 0.0052) * (1 + air * 0.7));
-    set(this.road.filter.frequency, 280 + sp * 16 + wet * 160);
-    set(this.wind.gain, Math.min(0.1, sp * sp * 0.00016) * (1 + air * 0.9) + air * Math.min(0.03, sp * 0.002));
+    const rough = Math.min(1, (car.lift || 0) / .14);
+    set(this.road.gain, Math.min(0.11, sp * 0.0052) * (1 + air * 0.7 + rough * .45));
+    set(this.road.filter.frequency, 280 + sp * 16 + wet * 160 - rough * 110);
+    if (cars && t >= (this.nextPass || 0)) {
+      this.nextPass = t + .04;
+      for (const ear of passing(car, cars, this.byRoad)) {
+        set(ear.tyre.gain, Math.min(1, Math.sqrt(ear.energy)) * (.12 + air * .09 + wet * .05));
+        set(ear.tyre.filter.frequency, ear.pitch + wet * 340 + air * 200);
+      }
+    }
+    const wind = windSound(sp, air);
+    set(this.wind.gain, wind.volume);
+    set(this.wind.filter.frequency, wind.pitch);
+    let nearest = 185, rescue;
+    if (cars) for (const c of cars) if (c.look === AMBULANCE) {
+      const d = Math.hypot(car.x - c.x, car.z - c.z);
+      if (d < nearest) nearest = d, rescue = c;
+    }
+    if (rescue) {
+      const x = rescue.x - car.x, z = rescue.z - car.z, d = Math.max(nearest, 1);
+      const along = h => (x * Math.cos(h) + z * Math.sin(h)) / d;
+      const closing = car.v * along(car.h) - rescue.v * along(rescue.h);
+      const pitch = 860 + 288 * Math.sin(t * (nearest < 40 ? 8.6 : 3.4));
+      set(this.siren.frequency, pitch * (1 + Math.max(-60, Math.min(60, closing)) / 343));
+      set(this.sirenPan.pan, .93 * (z * Math.cos(car.h) - x * Math.sin(car.h)) / d);
+    }
+    set(this.sirenLevel.gain, rescue ? .092 * (1 - nearest / 185) / (1 + nearest / 32) * (.68 + air * .42) : 0);
     set(this.spray.gain, wet * Math.min(0.03, sp * 0.002) * (1 + air)); // tyres on a wet road
     this.rain.update(set, rain * (1 + air * 0.5), this.speaking || this.listening);
-    set(this.skid.gain, Math.min(0.13, Math.max(0, (car.slip || 0) - 0.7) * 0.09) * (1 - wet * 0.6));
+    const tyres = tyreSound(car, wet);
+    set(this.skid.filter.frequency, tyres.pitch + (car.abs ? 85 * Math.sin(t * 72) : 0));
+    set(this.skid.gain, tyres.volume * (.83 + air * .37));
   }
-  burst(freq, q, dur, vol, type = 'bandpass', to = freq) {
+  thunder(level) {
+    this.burst(940, .75, .48, .25 * level, 'lowpass', 105);
+    this.burst(210, 1.5, 1.8, .53 * level, 'lowpass', 57, .08);
+    this.burst(132, 2, 1.6, .39 * level, 'lowpass', 52, .43);
+  }
+  burst(freq, q, dur, vol, type = 'bandpass', to = freq, after = 0) {
     if (!this.ctx) return;
-    const A = this.ctx, t = this.now, s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain();
+    const A = this.ctx, t = this.now + after, s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain();
     s.buffer = this.noise;
     b.type = type;
     b.Q.value = q;
@@ -181,7 +303,7 @@ export class Sound {
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
     s.connect(b).connect(g).connect(this.out);
-    s.start(t, Math.random() * 2, dur + 0.05);
+    s.start(t, Math.random() * Math.max(0, Math.min(2, 2.94 - dur)), dur + 0.05);
   }
   tone(freq, dur, vol, type = 'sine', when = 0, dest = this.out) {
     if (!this.ctx) return;
@@ -372,7 +494,7 @@ export class Sound {
   mix() {
     if (!this.ctx) return;
     const t = this.now, { listening, speaking, aired, guided } = this;
-    this.street.gain.setTargetAtTime(listening ? 0.2 : aired ? 0.4 : speaking ? 0.5 : guided ? 0.65 : 1, t, 0.06);
+    this.street.gain.setTargetAtTime(this.effects * (listening ? 0.2 : aired ? 0.4 : speaking ? 0.5 : guided ? 0.65 : 1), t, 0.06);
     this.said.gain.setTargetAtTime(aired ? SAID * 0.25 : SAID, t, 0.08);
     if (this.live) (this.live.volume = this.level()), (this.live.muted = this.silent);
     for (const s of this.spots) s.gain.setTargetAtTime(this.fixedVolume ? (this.listening ? 0 : this.loud / 0.38) : this.loud, t, 0.05); // where stations are always at full volume, so is this

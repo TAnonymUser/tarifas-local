@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { apart, liftAt, onStreet, ROOM } from '../game/decks.js';
 import { HALF, Springs } from './springs.js';
+import { strike } from './potholes.js';
+import { factory, thrust, traction, tyreGrip } from './tuning.js';
 
 const G = 9.81;
 const WHEELBASE = 2.7;
@@ -20,6 +22,7 @@ const END = 5; // metres: closer to a junction there is somebody else's way
 /** How far the front wheels turn at full lock, in radians: less and less with speed. */
 const lockAt = (v) => 0.6 / (1 + v * v * 0.011);
 const clamp = THREE.MathUtils.clamp;
+const UP = [18, 36, 58, 84, 138, 192], TOP = [30, 52, 78, 108, 170, 212, 318];
 /** What a cab can do: how hard it pulls, how much the air holds it back, how it brakes and holds the road, where it stops pulling (metres a second), how fast its engine turns and how loud it is.
     fine: the one that comes with the finer pass, about a tenth better at everything, and quieter. */
 export const TUNES = {
@@ -30,13 +33,13 @@ export const TUNES = {
 /** What a workshop does to any cab (game/workshop.js): brakes that one feels, at 50 km/h they stop it in 8.6 m and not in 10.7, on the finer one too, whose own need 9.6 (the owner, 26 Dec 2026),
     and tyres that lose only half as much on a wet road. */
 export const PARTS = { brakes: 1.25, tyres: 0.5 };
-const DRY = 0.95, WET = 0.34; // how well the tyres hold on to a dry road, and how much of that the rain takes
 
 export class Car {
   constructor(city, nav) {
     this.city = city;
     this.nav = nav;
     this.tune = TUNES.plain;
+    this.kit = factory;
     this.brakes = this.tyres = false; // from the workshop
     this.x = this.z = 0;
     this.h = 0; // heading: angle in the x,z plane, 0 = east, PI/2 = south
@@ -56,6 +59,8 @@ export class Car {
     this.lift = 0; // on the pavement: how high that is
     this.kerbs = [0, 0]; // the same under the front wheels and under the rear ones
     this.gear = 1;
+    this.charge = 1;
+    this.cool = this.cut = 0;
     this.rpm = 0.8;
     this.hits = [];
     this.accel = this.lateral = 0;
@@ -63,6 +68,8 @@ export class Car {
   }
 
   place(x, z, h) {
+    this.gear = 1;
+    this.cut = this.hold = this.accel = this.lateral = 0;
     Object.assign(this, { x, z, h, v: 0, side: 0, yaw: 0, steer: 0, drift: 0, deck: undefined });
     this.settle(1);
   }
@@ -94,7 +101,8 @@ export class Car {
   road(x, z) { return this.city.H(x, z) + (this.nav?.decks?.at(x, z, this.deck) || 0); }
 
   update(dt, input, wet, movers) {
-    const n = Math.max(1, Math.ceil(dt / 0.012));
+    // Keep each collision sample within half a metre, even with sixth gear.
+    const n = Math.max(1, Math.ceil(dt / 0.012), Math.ceil(Math.hypot(this.v, this.side) * dt * 2));
     this.hits.length = 0;
     this.against = null; // what the cab leans on, however gently
     if (this.blow) this.hits.push(this.blow), (this.blow = null);
@@ -102,23 +110,57 @@ export class Car {
     this.settle(dt);
   }
 
+  get gears() { return this.kit.race ? 7 : this.kit.sixth ? 6 : 5; }
+  shift(by) {
+    const gear = clamp(this.gear + by, 1, this.gears);
+    if (!this.kit.box || gear === this.gear || this.v * 3.6 > TOP[gear - 1]) return false;
+    this.gear = gear;
+    this.cut = .11;
+    return true;
+  }
+
   step(dt, input, wet, movers) {
     const c = Math.cos(this.h), s = Math.sin(this.h);
-    const mu = DRY - WET * wet * (this.tyres ? PARTS.tyres : 1), T = this.tune, bite = this.brakes ? PARTS.brakes : T.brake;
+    const T = this.tune, kit = this.kit, mu = tyreGrip(kit, wet, this.tyres) * (this.snow ? .59 : 1);
+    const bite = (this.brakes ? PARTS.brakes : T.brake) * kit.brake;
     const speed = Math.abs(this.v);
 
     // steering eases in, and full lock shrinks with speed
-    const want = input.steer * lockAt(speed);
-    const rate = (Math.abs(want) < Math.abs(this.steer) ? 3.4 : 2.1) / (1 + speed * 0.05);
+    const lock = lockAt(speed), want = input.steer * lock;
+    // At motorway speed the available lock is tiny. A short key tap should
+    // correct the lane without reaching full lock in a single frame.
+    const returning = Math.abs(want) < Math.abs(this.steer) || want * this.steer < 0;
+    const rate = Math.min((returning ? 3.4 : 2.1) / (1 + speed * .05), lock / (returning ? .075 : .18));
     this.steer += clamp(want - this.steer, -rate * dt, rate * dt);
 
     // engine, brakes, drag, hill
     const grade = (this.road(this.x + c, this.z + s) - this.road(this.x - c, this.z - s)) / 2;
-    let a = -G * grade * 0.85 - 0.0011 * T.drag * this.v * speed - Math.sign(this.v) * 0.14;
+    let a = -G * grade * 0.85 - kit.drag * T.drag * this.v * speed - Math.sign(this.v) * 0.14;
+    const kmh = speed * 3.6;
+    this.gear = Math.min(this.gear, this.gears);
+    this.cut = Math.max(0, this.cut - dt);
+    const engaged = !this.cut && (!kit.box || kmh < TOP[this.gear - 1]);
+    this.limiter = input.gas > .76 && this.v > 0 && ((kit.box && kmh >= TOP[this.gear - 1] - .65) || speed >= Math.min(kit.race ? 86 : 55, T.most + kit.limit) - .18);
+    this.boost = !!(kit.race && input.boost && engaged && this.charge > 0 && this.v > 3 && input.gas > .35 && !input.hand && !input.brake && speed < 86);
+    if (this.boost) {
+      this.charge = Math.max(0, this.charge - dt / 5);
+      this.cool = 2;
+    } else if (this.cool > 0) this.cool -= dt;
+    else if (!input.boost) this.charge = Math.min(1, this.charge + dt / 16);
+    let spin = 0, power = 0;
     if (input.gas > 0) {
       if (this.v < -0.4) a += 7;
-      else a += input.gas * T.pull * Math.min(3.7, 46 / (speed + 3)) * (this.v > T.most ? 0 : 1);
+      else if (engaged) {
+        const ratio = kit.box ? clamp((kmh / TOP[this.gear - 1] + .1) * 2.8, .26, 1) : 1;
+        const push = input.gas * T.pull * thrust(kit, speed, T.most) * ratio + (this.boost ? 4.8 : 0);
+        const capacity = traction(kit, mu, this.accel);
+        spin = clamp(push / capacity - 1, 0, 1);
+        this.tcs = !kit.aids && spin > .02;
+        power = Math.min(push, capacity) * (1 - (kit.aids ? .23 * spin : 0));
+        a += power;
+      }
     }
+    if (!spin) this.tcs = false;
     let brake = 0;
     if (input.brake > 0) {
       // whoever brakes to a stop wants to stand there: it takes a second press, or patience, to go backwards
@@ -126,6 +168,10 @@ export class Car {
       else if (input.stay || (this.hold -= dt) > 0) brake = 9;
       else if (this.v > -7) a -= input.brake * 2.6; // reverse
     } else this.hold = 0;
+    const hard = input.brake > .84 && speed > 3 && this.v > 0;
+    this.abs = hard && kit.aids < 2;
+    const locked = hard && !this.abs;
+    if (locked) brake *= .8 - wet * .16;
     if (input.hand) brake = Math.max(brake, 5.2 * mu * (1 - 0.8 * Math.abs(input.steer)));
     if (!input.gas && !input.brake && speed < 0.35) brake = Math.max(brake, 2.5);
     if (brake) {
@@ -138,8 +184,15 @@ export class Car {
 
     // cornering limited by grip; beyond it the car runs wide
     const loose = input.hand && this.v > 5;
-    this.drift += ((loose ? 1 : 0) - this.drift) * Math.min(1, dt * (loose ? 8 : 2.5));
-    const grip = mu * G * T.grip * (loose ? 0.62 : 1);
+    // Both axles share a finite tyre budget between turning and changing speed.
+    const longitudinal = clamp((power - brake) / (G * mu * kit.grip), -1, 1);
+    const budget = Math.sqrt(1 - longitudinal ** 2 * (kit.drive === 2 ? .4 : .64));
+    const rear = kit.drive === 1 ? Math.max(0, longitudinal) * .46 + spin * .45 : 0;
+    const tail = clamp((rear + (kit.rubber === 3 ? .55 : 0) + Math.max(0, -this.accel) * .018) * Math.abs(input.steer) * Math.min(speed / 10, 1), 0, .9);
+    this.esp = !kit.aids && !loose && (tail > .24 || Math.abs(this.side) > 1.7);
+    const targetDrift = loose ? 1 : tail * (kit.aids ? 1 : .22);
+    this.drift += (targetDrift - this.drift) * Math.min(1, dt * (loose ? 8 : this.esp ? 6 : 2.5));
+    const grip = mu * G * T.grip * kit.grip * budget * (locked ? .25 : loose ? .62 : 1);
     let yaw = (this.v * Math.tan(this.steer)) / WHEELBASE;
     const latAcc = yaw * this.v;
     if (Math.abs(latAcc) > grip) yaw *= grip / Math.abs(latAcc);
@@ -148,7 +201,7 @@ export class Car {
     this.yaw += (yaw - this.yaw) * Math.min(1, dt * 11);
     const slip = Math.abs(latAcc) > grip * 0.92 ? clamp((Math.abs(latAcc) - grip * 0.92) * 0.18, 0, 2.6) : 0;
     this.side += (-Math.sign(this.steer * this.v) * slip - this.side) * Math.min(1, dt * (5 - 3.4 * this.drift));
-    this.slip = Math.abs(this.side) + (brake > 7.5 * mu * bite && speed > 7 ? 1 : 0);
+    this.slip = Math.abs(this.side) + (locked ? 2 : this.abs ? .75 : 0) + (kit.aids ? spin * 3 : 0);
     this.h += this.yaw * dt;
     // and while it slides it keeps going where it was going
     const turn = this.yaw * dt * this.drift, ct = Math.cos(turn), st = Math.sin(turn);
@@ -157,6 +210,7 @@ export class Car {
     this.x += (c * this.v - s * this.side) * dt;
     this.z += (s * this.v + c * this.side) * dt;
     this.travel += this.v * dt;
+    if (this.holes) strike(this, c, s);
     this.accel += (a - Math.sign(this.v) * (speed > 0.1 ? brake : 0) - this.accel) * Math.min(1, dt * 9);
     this.lateral += (clamp(this.yaw * this.v, -12, 12) - this.lateral) * Math.min(1, dt * 9);
 
@@ -164,11 +218,10 @@ export class Car {
     this.stay();
 
     // automatic gearbox, for the engine note and rev counter
-    const kmh = speed * 3.6;
-    const ups = [18, 36, 58, 84, 999], g = this.gear - 1;
-    if (kmh > ups[g] && this.gear < 5) this.gear++;
-    else if (g > 0 && kmh < ups[g - 1] - 9) this.gear--;
-    const top = [30, 52, 78, 108, 170][this.gear - 1];
+    const g = this.gear - 1;
+    if (!kit.box && this.gear < this.gears && kmh > UP[g]) this.gear++;
+    else if (!kit.box && g > 0 && kmh < UP[g - 1] - 9) this.gear--;
+    const top = TOP[this.gear - 1];
     const target = Math.max(0.82, (kmh / top) * 5 * T.revs + (input.gas ? 0.5 : 0) + (speed < 1.5 ? input.gas * 1.1 : 0));
     this.rpm += (Math.min(target, 6.2) - this.rpm) * Math.min(1, dt * 5);
   }

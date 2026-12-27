@@ -246,7 +246,9 @@ export class Fares {
   /** The words alone. */
   /** en: what is really said, by a tourist. The Greek goes under it. */
   show(el, who, en) {
-    this.g.hud.subtitle(en || el, who, 0, en && el);
+    if (this.talk?.driver) {
+      if (who !== 'me' && el) this.g.hud.subtitle(el, who, 0);
+    } else this.g.hud.subtitle(en || el, who, 0, en && el);
     this.hush = 1.1 + (en || el).length * 0.066;
   }
   /** Lines that wait their turn. */
@@ -255,6 +257,7 @@ export class Fares {
   }
   /** Something that matters more than small talk. keep: as in say. */
   cut(el, en, cry, keep) {
+    if (this.talk.driver?.job) return void this.sign(el);
     if (this.talk.on && (this.talk.busy || this.hush > 0.2)) {
       // never talk over a good story: a cry slips in between, directions go on the street sign
       if (cry) return this.g.sound.say(told([el, en], this.ride)[this.ride.tourist ? 1 : 0], this.ride.p.voice, 'soft', keep);

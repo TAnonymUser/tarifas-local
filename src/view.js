@@ -181,10 +181,10 @@ class Air {
         }`,
     }));
     this.mix = new Quad(new THREE.ShaderMaterial({
-      uniforms: { t: { value: null }, tBeams: { value: this.beams?.out.texture ?? null }, ao: { value: null }, tDepth: { value: null }, clip: U.clip, sunV: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() }, air: { value: new THREE.Color() }, thick: { value: 0 }, dusk: { value: 0 }, k: { value: new THREE.Vector2() }, upV: { value: new THREE.Vector3() }, light: { value: new THREE.Vector3(1, 0, 6) } },
+      uniforms: { t: { value: null }, tBeams: { value: this.beams?.out.texture ?? null }, ao: { value: null }, tDepth: { value: null }, clip: U.clip, sunV: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() }, air: { value: new THREE.Color() }, thick: { value: 0 }, mist: { value: 0 }, flash: { value: 0 }, dusk: { value: 0 }, k: { value: new THREE.Vector2() }, upV: { value: new THREE.Vector3() }, light: { value: new THREE.Vector3(1, 0, 6) } },
       depthTest: false, depthWrite: false, vertexShader: FS,
       fragmentShader: /* glsl */ `
-        uniform sampler2D t, ao, tDepth, tBeams; uniform vec2 clip, k; uniform vec3 sunV, sunCol, air, upV, light; uniform float thick, dusk; varying vec2 u; ${SANE}
+        uniform sampler2D t, ao, tDepth, tBeams; uniform vec2 clip, k; uniform vec3 sunV, sunCol, air, upV, light; uniform float thick, mist, flash, dusk; varying vec2 u; ${SANE}
         /** Eyes open to a shady corner and narrow to a sunny one within the same view: how much brighter this part looks. light: exposure, how strongly, level of the blurred picture. */
         float squint(){
           vec2 o = .5 * exp2(light.z) / vec2(textureSize(t, 0)); vec4 s = vec4(0.);
@@ -222,6 +222,12 @@ class Air {
           // when the sun goes down behind Aigaleo, Hymettus turns violet
           vec3 glow = air * mix(vec3(1.), vec3(.82, .68, 1.12), dusk * smoothstep(.35, -.5, dot(v, sunV))) + sunCol * (pow(toSun, 5.) * .16 + pow(toSun, 40.) * .22);
           AIR
+          if (mist > 0.) {
+            float veil = 1. - exp(-mist * max(0., min(dist, 1500.) - 3.5));
+            vec3 cloud = air * vec3(1., 1.03, 1.10) + vec3(.022, .026, .035);
+            c = mix(c, cloud, veil * (1. - .68 * smoothstep(.08, .58, up)));
+          }
+          c += flash * vec3(.13, .16, .24) * (.24 + .76 * smoothstep(0., 150., dist));
           gl_FragColor = vec4(SQUINT * c, 1.);
         }`.replace('AIR', NEW ? /* glsl */ `
           // the air thins out upwards, and takes blue away before red; what it takes comes back as its own colour
@@ -256,6 +262,8 @@ class Air {
     m.sunCol.value.copy(sky.uniforms.sunCol.value).multiplyScalar(sky.uniforms.glow.value);
     m.air.value.copy(sky.scene.fog.color);
     m.thick.value = sky.haze;
+    m.mist.value = sky.mist || 0;
+    m.flash.value = sky.flash || 0;
     m.dusk.value = sky.dusk.value;
     m.light.value.set(r.toneMappingExposure, 0.8 - 0.65 * U.night.value, Math.log2(src.width / 22));
     r.setRenderTarget(this.out);
@@ -586,7 +594,7 @@ export class View {
       this.cabinSun.shadow.needsUpdate = first || (long ? turn === 10 : turn % (spare ? 6 : 3) === (spare ? 5 : 2));
     }
     const mirror = this.cabin && (spare ? turn === 3 : turn % (often ? 2 : 3) === 0), side = this.round && (first || (often ? turn === 1 || turn === 3 : turn === 2 || (turn === 4 && !spare)));
-    if (mirror || side) {
+    if (this.cabin?.visible && (mirror || side)) {
       // other eyes than the driver's: no new shadows, and nothing to look up in the last picture
       const auto = r.shadowMap.autoUpdate, keep = U.prevColor.value, reach = U.reach.value;
       r.shadowMap.autoUpdate = false;

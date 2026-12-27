@@ -67,6 +67,19 @@ const TAP = `registerProcessor('tap', class extends AudioWorkletProcessor {
   }
 });`;
 
+// A local push-to-talk session closes its input between utterances. Each audio
+// context, however, can only register a processor under the same name once.
+const taps = new WeakSet();
+async function registerTap(ctx) {
+  if (taps.has(ctx)) return;
+  const url = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' }));
+  try {
+    await ctx.audioWorklet.addModule(url);
+    // Remember completed loads only. A stalled worklet must be retryable.
+    taps.add(ctx);
+  } finally { URL.revokeObjectURL(url); }
+}
+
 const ENOUGH = {
   you: 'Τα είπατε όλα.',
   dry: 'Τα credits μας τελείωσαν.',
@@ -88,14 +101,15 @@ export class Mic {
   id = localStorage.getItem('tarifas-mic') || ''; // the one the driver has chosen
   just = []; // the last moment before the key: people start talking as they press it
   /** However often it is asked for, only one is opened. But one question that gets no answer must not swallow every press after it: a later one asks anew, and the first answer counts. */
-  allow(ctx) {
+  allow(ctx, signal) {
     if (this.asked && performance.now() - this.since < STUCK) return this.asked;
     const at = (this.since = performance.now());
-    const asked = (this.asked = this.start(ctx).finally(() => this.asked === asked && ((this.asked = null), hears(!!this.node))));
+    const asked = (this.asked = this.start(ctx, signal).finally(() => this.asked === asked && ((this.asked = null), hears(!!this.node))));
+    signal?.addEventListener('abort', () => { if (this.asked === asked) this.asked = null; }, { once: true });
     asked.then(() => said(false), (e) => said(e.name === 'NotAllowedError', performance.now() - at));
     return asked;
   }
-  async start(ctx) {
+  async start(ctx, signal) {
     if (this.node) return;
     if (!navigator.mediaDevices) throw Object.assign(new Error('no microphone on this page'), { name: 'NotFoundError' });
     const { id } = this, full = SAFARI && !!document.fullscreenElement;
@@ -103,18 +117,26 @@ export class Mic {
     hears(true);
     // Safari asks behind a page that fills the screen, where nobody sees it, and waits (bugs.webkit.org/show_bug.cgi?id=274820)
     if (full) await document.exitFullscreen().catch(() => {});
+    signal?.throwIfAborted();
     // As it comes. With the browser's own clean-up switched on, Firefox takes the voice for noise and hands over silence.
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1, ...(id && { deviceId: id }) } }).finally(() => full && this.wide());
-    const late = () => (this.node || id !== this.id) && (stream.getTracks().forEach((t) => t.stop()), true); // another press has opened one meanwhile, or they have chosen another one
-    if (late()) return;
-    this.waits = 'module';
-    const url = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' }));
-    await ctx.audioWorklet.addModule(url);
-    URL.revokeObjectURL(url);
-    if (late()) return;
-    this.tracks = stream.getAudioTracks();
-    for (const t of this.tracks) t.onended = () => ((this.tried = null), this.drop()); // unplugged: the next press opens another
-    this.listen(ctx, ctx.createMediaStreamSource(stream));
+    const stop = () => stream.getTracks().forEach((t) => t.stop());
+    const late = () => (this.node || id !== this.id) && (stop(), true); // another press has opened one meanwhile, or they have chosen another one
+    signal?.addEventListener('abort', stop, { once: true });
+    try {
+      signal?.throwIfAborted();
+      if (late()) return;
+      this.waits = 'module';
+      await registerTap(ctx);
+      signal?.throwIfAborted();
+      if (late()) return;
+      this.tracks = stream.getAudioTracks();
+      for (const t of this.tracks) t.onended = () => ((this.tried = null), this.drop());
+      this.listen(ctx, ctx.createMediaStreamSource(stream));
+    } catch (e) {
+      stop();
+      throw e;
+    } finally { signal?.removeEventListener('abort', stop); }
   }
   /** For one that gives nothing at all, not even the noise of a room: the others that are there, each of them once, and at the end the usual one opened anew. Whether there was any left to try. */
   async next(ctx) {
@@ -343,6 +365,9 @@ export class Talk {
   get on() {
     return !!this.can.think && !this.quiet;
   }
+  get local() {
+    return this.driver && (!this.can.think || !this.can.hear || this.quiet);
+  }
   /** They have no pass, or nothing left of it: passengers say what was recorded, and nobody expects an answer. */
   get plain() {
     return !!this.can.plain;
@@ -365,6 +390,7 @@ export class Talk {
   }
   /** What it would cost a driver without a pass to be heard. Null for everybody else, and where the menu has nothing for sale. */
   get price() {
+    if (this.local) return null;
     return this.plain && this.can.passes && !DEAF ? euros(this.can.passes[0].cents) : null;
   }
   /** Without a pass: where the button to talk would be there is a way to get one, for so many seconds. asked: the passenger has just brought something up. Whether there is. */
@@ -525,6 +551,7 @@ export class Talk {
   }
   /** Breaks off whatever is going on. */
   stop() {
+    this.driver?.cancel();
     this.abort?.abort();
     this.ear?.close();
     this.mic.on = this.ear = this.abort = null;
@@ -549,6 +576,7 @@ export class Talk {
   }
 
   update(dt, d) {
+    if (this.local || this.driver?.job) return this.driver.show();
     const R = this.f.ride, { hud } = this.g, { until } = this.can.paid || {}, left = (until - this.g.clock?.now) / 60e3;
     if (left > 1 && left < SOON && this.warned !== until) (this.warned = until), hud.toast(`Το πάσο σας τελειώνει σε ${Math.ceil(left)} λεπτά.`, 6);
     if (this.chance > 0 && (this.chance -= dt) <= 0 && this.plain) hud.offers(null);
@@ -632,6 +660,7 @@ export class Talk {
   // ---- hold to talk
   /** Held down, or a tap to begin and another tap or a pause to end. */
   press(finger) {
+    if (this.local || this.driver?.job) return this.driver.press(finger);
     const { hud, sound } = this.g, R = this.f.ride;
     if (this.state === 'air') return;
     if (this.state === 'listening') return this.latched && this.release();
@@ -664,6 +693,7 @@ export class Talk {
   }
   /** tap: letting go at once means that it was a tap. */
   async release(tap) {
+    if (this.driver?.job) return this.driver.release(tap);
     if (this.state !== 'listening' || this.letGo) return;
     if (tap && !this.latched && this.t < 0.45) return void (this.latched = true);
     const { ear } = this, R = this.f.ride, held = this.t;

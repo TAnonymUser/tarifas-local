@@ -3,6 +3,7 @@
 import { Hash, central } from '../../tools/geo.mjs';
 import { apart, liftAt, onStreet } from './decks.js';
 import { LENS } from './lens.js';
+import { AMBULANCE, crashStep } from './incidents.js';
 import { FROM, lookOf } from './lines.js';
 import { lightState } from './nav.js';
 import { takes } from './check.js';
@@ -1194,7 +1195,7 @@ export class Flow {
     let best = null, least = 1e9;
     this.eachNear(p.x, p.z, 230, (c) => { // 210 metres ahead and 90 to the side
       const dx = c.x - p.x, dz = c.z - p.z, u = dx * cs + dz * sn, w = Math.abs(dz * cs - dx * sn), far = u + 4 * w + (Math.cos(c.h - p.h) < 0.7 ? 300 : 0);
-      if (u < 35 || u > 210 || w > 90 || far > least || (c.kind > 2 && c.kind !== VAN) || c.look === BLACK || c.look === POLICE || c.guest || c.halt || c.pass !== null || c.v < 3 || Math.abs(c.side) > 0.2) return;
+      if (u < 35 || u > 210 || w > 90 || far > least || (c.kind > 2 && c.kind !== VAN) || c.look === BLACK || c.look === POLICE || c.look === AMBULANCE || c.incident || c.guest || c.halt || c.pass !== null || c.v < 3 || Math.abs(c.side) > 0.2) return;
       const near = (o) => Math.hypot(o.x - c.x, o.z - c.z) < APART;
       if (!this.halts.some(near) && !theirs.some(near) && this.kerb(c, drivers)) (best = c), (least = far);
     });
@@ -1432,16 +1433,24 @@ export class Flow {
   }
   /** What one of them makes of what it sees. */
   drive(c, dt, wet, walkers) {
+    if (c.incident && crashStep(this, c, dt)) return;
     if (c.halt > PULL) return this.idle(c, dt);
     c.done = false;
-    const soon = (this.soon ??= {}), P = c.route[c.i], brakes = 1.9, moto = c.kind === MOTO, half = c.len / 2;
+    const soon = (this.soon ??= {}), P = c.route[c.i], brakes = 1.9 - .45 * wet, moto = c.kind === MOTO, half = c.len / 2;
     // speed for the street, and for the bends to come
     let wish = Math.min(P.v * c.eager, 17) * (1 - 0.18 * wet), a = 1e9;
+    if (c.yieldUntil > this.time) wish *= .55;
     const stops = this.nav.checks.lines, police = P.lane ? stops.get(id(P.e, P.dir)) : null, queues = !!police && c.clear !== police.id && !long(c.kind) && this.before(police, P) > c.s; // it stands in the queue of an alcohol test
     if (P.ang) wish = Math.min(Math.sqrt(wish * wish + 3 * Math.max(0, c.s - P.len * 0.55)), Math.min(P.to.v * c.eager, 17)); // out of a bend one speeds up before it ends
-    const reach = Math.max(14, c.v * 3.2 + 10), pull = moto ? 2.8 : c.len > 7 ? 1.3 : 2.3;
+    // Look further along a wet road. Heavy vehicles leave more room at cruising speed.
+    const reach = Math.max(14, c.v * (3.2 + .75 * wet) + 10), heavy = c.len > 7;
+    // Keep individual habits from one street to the next. In rain even the
+    // quickest drivers give up their shorter following distance.
+    const pace = heavy || moto ? 0 : clamp(c.eager - 1, -.2, .14);
+    const pull = (c.look === AMBULANCE ? 3.6 : moto ? 2.8 : heavy ? 1.3 : 2.3 * (1 + pace)) * (1 - .12 * wet);
+    const headway = 1.05 + .42 * wet + (heavy ? .18 * Math.min(1, c.v / 9) : 0) - pace * (pace > 0 ? 1 - wet : 1.6);
     const follow = (gap, vl, s0, why, least = -99) => {
-      const star = s0 + Math.max(0, c.v * 1.05 + (c.v * (c.v - vl)) / 4.1), r = c.v / Math.max(wish, 0.5), q = star / Math.max(gap, 0.15);
+      const star = s0 + Math.max(0, c.v * headway + (c.v * (c.v - vl)) / (4.1 - .55 * wet)), r = c.v / Math.max(wish, 0.5), q = star / Math.max(gap, 0.15);
       const w = Math.max(pull * (1 - r * r * r * r - q * q), least);
       if (w < a) (a = w), (c.why = why);
     };
@@ -1505,7 +1514,12 @@ export class Flow {
     c.pace = lead && gapTo < 20 ? lead.v : 99;
     c.front = lead;
     // somebody who comes in close in front and is no slower is no reason to stand on the brake: one falls back a little. By the formula alone it stopped dead in the middle of the road. What it takes not to touch them is what the difference in speed asks for
-    if (lead) follow(Math.max(gapTo, 0.05), lead.v, lead.kind === MOTO || moto ? 1.3 : 1.9, 'lead', behind(gapTo, lead.v, lead.a));
+    if (lead) {
+      // Brake lamps give an early warning even before the gap has shrunk.
+      const closing = lead.brake && lead.a < 0 && c.v > 3 && gapTo < c.v * 2.5;
+      const forecast = closing ? Math.max(0, lead.v + lead.a * (.28 + wet * .16)) : lead.v;
+      follow(Math.max(gapTo, 0.05), forecast, lead.kind === MOTO || moto ? 1.3 : 1.9, 'lead', behind(gapTo, lead.v, lead.a));
+    }
 
     // a motorcycle that has ridden between the others goes back into its lane where there is room for it, and not into somebody's side: it falls back a little, or gets ahead of them
     if (moto) {
@@ -1549,9 +1563,23 @@ export class Flow {
       if (b && b.gap > -c.len) follow(Math.max(b.gap, 0.05), b.v, o.pass !== null && Math.cos(o.h - c.h) < -0.4 ? 11 : 2, 'loose');
     }
     // somebody on the zebra. A motorcycle that rides past those who have stopped for them is back in its lane right after: it minds the whole way from here to there
-    for (const w of walkers) if (Math.abs(w.x - c.x) < 26 + half && Math.abs(w.z - c.z) < 26 + half) {
-      const b = this.blockage(c, w, 0.7, Math.min(reach, 24), 0.25 + (moto ? Math.abs(c.side) : 0));
+    for (const w of walkers) if (Math.abs(w.x - c.x) < 40 + half && Math.abs(w.z - c.z) < 40 + half) {
+      const ahead = Math.min(reach, 36), margin = .25 + (moto ? Math.abs(c.side) : 0);
+      const b = this.blockage(c, w, .7, ahead, margin);
       if (b && b.gap > -0.5) follow(Math.max(b.gap, 0.05), 0, 1.4, 'walker');
+      else if (!b && c.v > 2 && (w.pace ?? w.v) > .3 && !apart(w, c)) {
+        // A walker one lane over may be on our path by the time we arrive.
+        // Use the car's actual curved route. This is a soft early warning only.
+        const to = Math.hypot(w.x - c.x, w.z - c.z) - half;
+        if (to < 2 || to > ahead || to > c.v * 3.5) continue;
+        const ds = Math.min(2.2, w.pace ?? w.v) * Math.min(1.7, to / c.v);
+        const next = this.walkNext ??= { hw: .3, v: 0 };
+        next.x = w.x + Math.cos(w.h) * ds;
+        next.z = w.z + Math.sin(w.h) * ds;
+        next.h = w.h;
+        const crossing = this.blockage(c, next, .7, ahead, margin);
+        if (crossing && crossing.gap > 0) follow(crossing.gap, 0, 1.4, 'crossing', -2.8);
+      }
     }
     // half way into the next lane: mind whoever is still in front in this one
     if (c.pass === null && Math.abs(c.side) > 0.3) for (const o of this.around(c.x, c.z)) if (o !== c && o !== lead && Math.abs(o.x - c.x) < 18 + half && Math.abs(o.z - c.z) < 18 + half) {
@@ -1615,7 +1643,9 @@ export class Flow {
     c.v = Math.max(0, c.v + a * dt);
     if (c.v < 0.06 && a < 0.05) c.v = 0;
     c.a = c.v || off ? a : c.atLight ? -1.5 - (c.n % 7) * 0.7 : clamp(c.a, -1.5, 0);
-    c.brake = a < -0.6 || c.v < 0.1 ? 1 : 0;
+    // Keep the lamps on through small variations in pedal pressure in a queue.
+    c.brakeTime = a < -.6 || c.v < .1 ? .24 : Math.max(0, (c.brakeTime || 0) - dt);
+    c.brake = c.brakeTime > 0 || (c.brake && a < -.25) ? 1 : 0;
     const red = c.atLight;
     // waiting outside a junction: do not keep others from using it, unless one is just setting off, or still stands in the junction before. But whoever waits in front of us there needs it first
     if (c.v < 0.3 && a < 0.1 && c.boxes?.length) {
@@ -1639,7 +1669,7 @@ export class Flow {
     if (c.v > 2) c.honked = false;
 
     // slow car ahead: try the next lane
-    if (P.lane && (c.think += dt) > 0.8) {
+    if (P.lane && !(c.yieldUntil > this.time) && (c.think += dt) > (c.look === AMBULANCE ? .28 : .8)) {
       c.think = 0;
       const g = Math.min(gapTo, mine ? mine.gap : 1e9), vl = mine && mine.gap < gapTo ? mine.v : lead?.v ?? 99;
       if (g < 26 && vl < wish - 2.5 && c.pass === null && c.slip === null) this.overtake(c, P, g);
@@ -1647,7 +1677,8 @@ export class Flow {
     }
 
     // sideways: ease into the lane, or round the cab
-    const go = c.v * dt, to = c.pass ?? c.slip ?? (c.out && c.out < ASIDE ? c.side : c.halt ? c.berth : c.hw > 1.05 ? this.shy(c, P) : 0.15 * Math.sin(c.n + c.spin * 0.009)), over = to - c.side, far = Math.abs(over);
+    const yielding = c.yieldUntil > this.time && P.lane && !c.halt;
+    const go = c.v * dt, to = c.pass ?? c.slip ?? (yielding ? c.yieldSide : c.out && c.out < ASIDE ? c.side : c.halt ? c.berth : c.hw > 1.05 ? this.shy(c, P) : 0.15 * Math.sin(c.n + c.spin * 0.009)), over = to - c.side, far = Math.abs(over);
     // the wheel is turned, held and turned back: `slope` is how far to the side it goes with every metre, `bend` how much of that may change on the next one. The faster it drives, the longer all of this takes
     const bend = 1 / Math.max(c.pass !== null ? 1.6 : long(c.kind) ? 9 : 5, (c.v * c.v) / (c.pass !== null ? 4 : 1.4)), most = c.pass !== null ? 0.9 : moto ? Math.max(0.2, Math.min(0.35, 1.2 / c.v)) : Math.min(0.2, 1.5 / c.v);
     c.slope += clamp(Math.sign(over) * Math.min(most, Math.sqrt(1.6 * bend * far)) - c.slope, -bend * go, bend * go);
@@ -1670,6 +1701,7 @@ export class Flow {
     const now = c.route[c.i], nx = now.lane ? c.route[c.i + 1] : now, near = now.lane ? now.len - c.s < 32 : true;
     c.blink = c.halt === PULL && long(c.kind) ? 1 : c.softly && Math.abs(c.owes) > 1 ? Math.sign(c.owes) : Math.abs(c.side) > 0.6 && c.slip === null ? Math.sign(to - c.side) : nx && near && Math.abs(nx.ang) > 0.6 ? Math.sign(nx.ang) : 0;
     const was = c.h;
+    if (yielding && Math.abs(c.yieldSide) > .12) c.blink = Math.sign(c.yieldSide);
     if (go) this.pose(c); // or whoever stands would be a little elsewhere every time, and everybody would have to be told
     if (moto && dt > 0) {
       // motorcycles tip into the bend, as far as speed and curve ask for

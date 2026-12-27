@@ -64,3 +64,15 @@ for (const dt of [1 / 60, 1 / 20])
     assert.ok(part(sum.close) < 0.03, `inside one another: ${say}`);
     assert.ok(sum.crossed > 5, `some cross: ${say}`);
   });
+
+test('a walker notices a fast cab on a collision course even at a green crossing', async () => {
+  const { crossingRisk } = await import('./people.js');
+  const walker = { x: 0, z: -3, link: { x: 0, z: 4 } };
+  const cab = { x: -80, z: 0, v: 40, h: 0 };
+  const risk = (change) => crossingRisk(walker, { ...cab, ...change }, 1.5, 0, 4);
+  assert.equal(risk({}), true);
+  assert.equal(risk({ h: Math.PI }), false);
+  assert.equal(risk({ v: 2 }), false);
+  assert.equal(risk({ deck: 6 }), false);
+  assert.equal(risk({ z: 5 }), false);
+});

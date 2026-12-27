@@ -63,6 +63,25 @@ test('nor does a module that never loads', async (c) => {
   await t.asks('ok');
   assert.ok(mic.node);
 });
+test('push-to-talk stops a pending input even when its module stalls, then reuses a completed module', async () => {
+  let tries = 0;
+  const { t, mic } = set({ module: () => (tries++ ? Promise.resolve() : new Promise(() => {})) });
+  const first = stream(), controller = new AbortController();
+  ask = async () => first;
+  void mic.allow(t.g.sound.ctx, controller.signal);
+  await soon();
+  controller.abort();
+  mic.drop();
+  assert.ok(first.t.stopped);
+  assert.equal(mic.asked, null);
+  ask = async () => stream();
+  await mic.allow(t.g.sound.ctx);
+  mic.drop();
+  await mic.allow(t.g.sound.ctx);
+  assert.ok(mic.node);
+  assert.equal(tries, 2);
+  mic.drop();
+});
 test('another microphone, chosen while the first one is awaited, is the one that opens', async () => {
   const { t, mic } = set(), first = stream(), second = stream(), answers = [];
   ask = () => new Promise((ok) => answers.push(ok));

@@ -24,10 +24,15 @@ const WORN = 'Τα γραφικά ζορίστηκαν και ξαναφόρτω
 const TOW = `${TOUCH ? '<span' : `<a href="${PAGE}" target="_blank" rel="me noopener"`} class="tow" aria-label="Instagram: @${INSTAGRAM}"><svg viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="4"/><circle cx="8" cy="8" r="3.3"/><path d="M11.9 4.1h.01"/></svg>@${INSTAGRAM}</${TOUCH ? 'span' : 'a'}>`, ROOM = 0.5;
 
 const BLANK = '<button class="tick"><span><b>&nbsp;</b><i>&nbsp;<br>&nbsp;</i></span><em></em></button>'; // keeps the room until the server has said what there is
-const HOW = `<div class="page"><h2>Πώς παίζεται</h2><ol>
+const how = (garage) => garage?.free ? `<div class="page"><h2>Ελεύθερη οδήγηση</h2><ol>
+  <li>Οδήγησε με <kbd>W A S D</kbd>. Άλλαξε κάμερα με <kbd>V</kbd> και άναψε τα μεγάλα φώτα με <kbd>I</kbd>.</li>
+  <li>Με <kbd>M</kbd> ανοίγεις τον χάρτη και με <kbd>R</kbd> επιστρέφεις στον δρόμο.</li>
+  <li>Στο Race κράτα <kbd>Space</kbd> μαζί με το γκάζι για νίτρο.</li>
+  <li>Για να πάρεις πελάτες και να τους μιλήσεις, επίλεξε «Βάρδια» στην αρχική οθόνη.</li></ol></div>` : `<div class="page"><h2>Πώς παίζεται</h2><ol>
   <li>Κάποιος σηκώνει το χέρι στο πεζοδρόμιο; Σταματήστε κοντά του και θα μπει.</li>
+  ${garage ? `<li><span class="for-keys">Κράτα το <kbd>Space</kbd></span><span class="for-pad">Κράτα το ${cap('lb')}</span><span class="for-touch">Πάτησε «Μίλα στον πελάτη»</span> και δώσε άδεια μικροφώνου. Μόλις δεις «Σας ακούει», ρώτησε «Πού πάμε;» ή «Πόσο ακόμα;». <span class="for-touch">Πάτησε ξανά</span><span class="for-keys">Άφησε το πλήκτρο</span><span class="for-pad">Άφησε το κουμπί</span> για να απαντήσει.</li>` : `
   <li class="with-talk"><span class="for-keys">Κρατήστε το <kbd>Space</kbd></span><span class="for-pad">Κρατήστε το ${cap('lb')}</span><span class="for-touch">Πατήστε «Μιλήστε»</span> και πείτε του μια ιστορία. Όσο πιο τρελή, τόσο μεγαλύτερο το τιπ.</li>
-  <li class="no-talk">Με πάσο του μιλάτε στο μικρόφωνο και σας απαντάει. Ο ασύρματος είναι για τους άλλους ταρίφες, δωρεάν.</li>
+  <li class="no-talk">Με πάσο του μιλάτε στο μικρόφωνο και σας απαντάει. Ο ασύρματος είναι για τους άλλους ταρίφες, δωρεάν.</li>`}
   <li>Τον πάτε εκεί που λέει, από τις ταμπέλες και από μνήμης. GPS δεν έχει.</li>
   <li>Χαθήκατε; <span class="with-talk">Ρωτήστε τον, ή πατήστε</span><span class="no-talk">Πατήστε</span> <span class="for-keys"><kbd>T</kbd></span><span class="for-pad">${cap('up')}</span><span class="for-touch">«Βέλος προς τα εκεί»</span>, με μισή κούρσα. Το βέλος δείχνει πού είναι, όχι από ποιον δρόμο. Στην πρώτη είναι δωρεάν.</li></ol>
   <p class="for-keys">Παίζεται και με χειριστήριο: το συνδέετε και πατάτε ένα κουμπί του.</p></div>`;
@@ -77,7 +82,8 @@ export class Menu {
     const m = (this.e = el('div', 'menu', `
       <div class="panel">
         <div class="about"><h1 aria-label="Ταρίφας"><span>ΤΑΡΙ</span><span>ΦΑΣ</span></h1>
-        <p class="lead"><span>Οδηγείτε ταξί στην αληθινή ${SIGNS[CITY.id].is}, χωρίς GPS.</span> <span>Τα άλλα ταξί τα οδηγούν παίκτες.</span></p>
+        <p class="lead"><span>Οδηγείτε ταξί στην αληθινή ${SIGNS[CITY.id].is}, χωρίς GPS.</span> <span>${hud.garage ? 'Κράτα Space για να μιλήσεις στον πελάτη.' : 'Τα άλλα ταξί τα οδηγούν παίκτες.'}</span></p>
+        ${hud.garage ? `<button class="to-garage" data-page="garage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V9l9-5 9 5v10M7 19v-7h10v7m-10-4h10M7 18h10"/></svg>Γκαράζ <span>${hud.garage.label()}</span> <b aria-hidden="true">›</b></button>` : ''}
         ${last?.fresh ? `<a class="fresh" href="/nea" data-page="news"><b>Νέο</b><span>${esc(last.title)}</span>${last.more ? ` <em><span>+ ${last.more} <i>${last.more > 1 ? 'αλλαγές' : 'αλλαγή'} </i>ακόμα<i> το τελευταίο 24ωρο</i></span></em>` : ''}</a>` : ''}</div>
         <div class="set">
         <p class="pal" role="status"></p>
@@ -87,7 +93,7 @@ export class Menu {
         <div class="begin"><div class="road">${this.trip ? '<span class="via"></span>' : hud.follows ? TOW : ''}${CAB}</div><button class="start"></button>${was ? '<button class="other" disabled></button>' : ''}${signs()}</div>
         <button class="dumb" hidden>Οδηγήστε χωρίς κουβέντα</button>
         <p class="need" role="status"></p>
-        <p class="nokeys">Η κουβέντα είναι κλειστή προς το παρόν. Μπορείτε όμως να οδηγήσετε.</p>
+        <p class="nokeys">${hud.garage ? 'Η αναγνώριση ελληνικής ομιλίας γίνεται στο Mac σου.' : 'Η κουβέντα είναι κλειστή προς το παρόν. Μπορείτε όμως να οδηγήσετε.'}</p>
         <section class="offer"><div class="tickets two">${BLANK}${BLANK}</div></section>
         <nav class="more"><a href="/odigos" data-page="how">Πώς παίζεται</a>${last ? '<a href="/nea" data-page="news">Τα νέα</a>' : ''}<button data-page="code">Έχω κωδικό</button><button data-page="options">Ρυθμίσεις</button></nav>
         <p class="foot"><a class="friends" href="/filoi" target="_blank">Φέρτε φίλους</a> <a class="insta" href="${PAGE}" target="_blank" rel="me noopener">Instagram</a> <a href="https://x.com/${TWITTER}" target="_blank" rel="me noopener">Twitter</a> <a href="/diafimistite" target="_blank">Διαφημιστείτε</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a> <a href="/oroi" target="_blank">Όροι</a> <a href="mailto:${MAIL}">${MAIL}</a></p></div>
@@ -95,6 +101,24 @@ export class Menu {
       <div class="city"><figure class="others" hidden><figcaption></figcaption><div class="athens"></div></figure></div>`));
     if (CITY.poster) m.classList.add('painted'), m.setAttribute('style', Object.entries(CITY.poster).map(([k, v]) => `--${k}: ${v}`).join('; '));
     this.links = [...m.querySelectorAll('.signs a')];
+    if (hud.garage) {
+      const { free } = hud.garage, url = new URL(location.href);
+      if (free) url.searchParams.delete('free');
+      else url.searchParams.set('free', '1');
+      const modes = el('nav', 'drive-modes', free
+        ? '<a>Βάρδια</a><strong>Ελεύθερη οδήγηση</strong>'
+        : '<strong>Βάρδια</strong><a>Ελεύθερη οδήγηση</a>');
+      modes.querySelector('a').href = url.href;
+      this.at('.to-garage').before(modes);
+      if (free) {
+        this.at('.lead').textContent = 'Βόλτα χωρίς πελάτες ' + (CITY.id === 'athens' ? 'στην ' : 'στη ') + SIGNS[CITY.id].is + '. Ρύθμισε την πόλη με Esc και δοκίμασε το Race στο γκαράζ.';
+        for (const a of this.links) {
+          const to = new URL(a.href);
+          to.searchParams.set('free', '1');
+          a.href = to.href;
+        }
+      }
+    }
     this.links.forEach((a) => (a.onclick = (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       depart(CITY.id, a.dataset.city);
@@ -137,6 +161,7 @@ export class Menu {
     b.classList.toggle('fit', fit);
     b.classList.toggle('going', going);
     b.textContent = going ? (!fit ? 'Μπαίνετε μόλις φορτώσει' : can?.think ? 'Περιμένει το μικρόφωνο…' : 'Μια στιγμή…') : again ? (pays ? 'Συνέχεια' : 'Συνεχίστε δωρεάν') : pays ? 'Ξεκινήστε τη βάρδια' : 'Παίξτε δωρεάν';
+    if (this.hud.garage?.free && !going) b.textContent = 'Ξεκίνα τη βόλτα';
     if (other) (other.textContent = again ? 'Νέο παιχνίδι' : 'Παλιά βάρδια'), (other.disabled = !fit || going);
   }
   /** It works from the first moment: whoever presses it early goes in as soon as there is a street to drive on.
@@ -181,6 +206,7 @@ export class Menu {
   leave() {
     if (!this.fit || !this.may || this.sheets.e || this.gone) return;
     this.gone = true;
+    if (this.hud.garage) this.hud.garage.onChange = null;
     this.e.classList.add('off');
     setTimeout(() => this.e.remove(), 700);
     this.hud.root.classList.add('playing');
@@ -311,8 +337,16 @@ export class Menu {
   page(kind, from, code) {
     const { hud } = this;
     hud.onUse?.(code ? 'code from a letter' : 'menu ' + kind);
-    if (kind === 'how') return void this.sheets.show('how', from, HOW).querySelector('ol').after(keyList());
+    if (kind === 'how') {
+      const sheet = this.sheets.show('how', from, how(hud.garage));
+      if (!hud.garage?.free) sheet.querySelector('ol').after(keyList(!!hud.garage));
+      return;
+    }
     if (kind === 'options') return this.options(from);
+    if (kind === 'garage') {
+      hud.garage.onChange = (label) => this.at('.to-garage span').textContent = label;
+      return hud.garage.show(this.sheets, from);
+    }
     if (kind === 'news') return void news(this.sheets, from, (ids) => hud.onRead?.(ids));
     if (kind === 'own') return this.own(this.sheets.show('own', from, OWN));
     const e = codePage(this.sheets, from, async (text) => (await hud.heard, hud.onCode(text)), code);

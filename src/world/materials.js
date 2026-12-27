@@ -10,7 +10,7 @@ import { noises, facadeTextures, surfaceTextures, propTextures, leafTexture, noi
 import { NEW } from '../look.js';
 import { layer } from './grounds.js';
 import { loadPhotos, photographed, streetSheet, leafPhotos, FACED, GROUND_SIZE, WALL_SIZE } from './photo.js';
-import { LEVEL, LEVELS, SMALL } from '../level.js';
+import { APPLE, LEVEL, LEVELS, SMALL } from '../level.js';
 import { ambient, AMBIENT_GLSL } from './ambient.js';
 import { roads, ROAD_GLSL } from './roads.js';
 import { SHELTERS, STEP } from './posters.js';
@@ -28,6 +28,7 @@ export const U = {
   time: { value: 0 },
   noise: { value: null },
   wet: { value: 0 }, // how wet surfaces are, 0..1
+  snow: { value: 0 },
   rain: { value: 0 }, // how hard it is raining now, 0..1
   sun: { value: new THREE.Vector3(0, 1, 0) }, // towards the sun (or moon)
   day: { value: 1 },
@@ -76,6 +77,36 @@ float sunContact(vec3 p, vec3 n){
 // Asphalt: how bright it is, of its photographs (with less, side streets at night are a black hole), and how much of the sun and the sky it throws back while it is dry.
 // With all of it a road towards the sun is as pale as the pavement beside it.
 const TAR = 0.56, GLARE = 0.35;
+
+// The full facade shader uses all 16 texture units. Keep the existing dynamic
+// environment probe on WebKit and small devices and skip the extra screen trace.
+const tracePanes = !APPLE && !SMALL;
+
+// Trace a short reflection in the previous view. Fall back to the existing
+// environment when the reflected ray exits the screen or misses a surface.
+const SHINE = /* glsl */ `
+uniform sampler2D prevColor;
+vec4 movingReflection(vec3 p, vec3 r, float rough) {
+  float dist = length(p - cameraPosition);
+  if(dist > 48. || rough > .48) return vec4(0.);
+  float t = .46;
+  for (int i=0; i<10; i++) {
+    vec4 projected = prevVP * vec4(p + r*t, 1.);
+    if(projected.w <= .38) break;
+    vec2 uv = projected.xy / projected.w * .5 + .5;
+    vec2 edge = min(uv, 1.-uv);
+    if(min(edge.x,edge.y) < .01) break;
+    float depth = textureLod(prevDepth,uv,0.).x;
+    float gap = projected.w - clip.x * clip.y / (clip.y - depth * (clip.y-clip.x));
+    if(gap > .025 && gap < min(.25+t*.38,2.5) && depth < .99999) {
+      float fade = smoothstep(.01,.14,min(edge.x,edge.y)) * (1.-smoothstep(27.,48.,dist));
+      return vec4(min(vec3(5.),sane(textureLod(prevColor,uv,.75+rough*5.).rgb)),fade);
+    }
+    t = t*1.52+.19;
+  }
+  return vec4(0.);
+}
+`;
 
 /** How far a tree has gone over into its form from afar, 0 to 1: see Both in props.js. By where the cab is and not the lens, so that shadows and the mirror agree. */
 const NEARER = 'attribute vec4 aFar; uniform vec4 uCrown;\nfloat faraway() { return smoothstep(uCrown.z, uCrown.w, distance((modelMatrix * instanceMatrix[3]).xz, uCrown.xy)); }';
@@ -138,12 +169,29 @@ export async function makeMaterials(csm) {
       shader.uniforms.uTime = U.time;
       shader.uniforms.tNoise = U.noise;
       shader.uniforms.uWet = U.wet;
+      shader.uniforms.uSnow = U.snow;
       shader.uniforms.uRain = U.rain;
       shader.uniforms.uSun = U.sun;
       shader.uniforms.uDay = U.day;
       for (const k of ['prevDepth', 'prevVP', 'clip']) shader.uniforms[k] = U[k];
       shader.uniforms.uTurn = U.turn;
       patch?.(shader);
+      const car = name === 'carmodel' || /^car\d+$/.test(name);
+      if (car || (name === 'building' && tracePanes)) {
+        shader.uniforms.prevColor = U.prevColor;
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + SHINE);
+      }
+      if (car) shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', `
+        #include <aomap_fragment>
+        if(fCoat > .15 && fR < .48) {
+          vec3 pos = cameraPosition - (vec4(vViewPosition,0.) * viewMatrix).xyz;
+          vec3 nrm = normalize((vec4(normal,0.) * viewMatrix).xyz), ray = normalize(pos-cameraPosition);
+          vec4 mirror = movingReflection(pos+nrm*.05,reflect(ray,nrm),fR);
+          float clearPane = 1.-smoothstep(.055,.20,fR);
+          float edge = pow(1.-clamp(dot(nrm,-ray),0.,1.),3.);
+          float gloss = fCoat * (.11 + clearPane*.37 + .31*edge + .08*uWet);
+          reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular,mirror.rgb*gloss,mirror.a*.69);
+        }`);
       if (relief && grains) grain(shader, grains, relief);
       shader.uniforms.tLamp = lamplight.map;
       shader.uniforms.uLampAt = lamplight.at;
@@ -665,6 +713,8 @@ export async function makeMaterials(csm) {
           #ifdef ROUND
             float tr = roundTrust(vWP); if (tr > 0.) { vec4 q = roundAt(vWP, R, .02); seen = mix(seen, q.rgb + max(1. - q.a, 0.) * radiance * 1.7, tr * ambK); }
           #endif
+          ${tracePanes ? `vec4 street = movingReflection(vWP + n*.06, R, .075);
+          seen = mix(seen,street.rgb,street.a * .67);` : ''}
           reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, seen * F, fPane);
         }`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += fGlow;');
@@ -688,7 +738,7 @@ export async function makeMaterials(csm) {
       .replace('#include <common>', `#include <common>
         precision highp sampler2DArray;
         uniform sampler2DArray tSurf, tSurfMat; uniform sampler2D tNoise; uniform float uScale[${photo ? 12 : 10}]; uniform float uNight; uniform float uTime; uniform float uDay;
-        uniform float uWet, uRain; uniform sampler2D prevColor;
+        uniform float uWet, uRain, uSnow; uniform sampler2D prevColor;
         flat varying int vLayer; varying vec3 vWP; varying vec3 vWN; vec3 fNormal; float fRough; vec3 fGlow; float fWater;
         ${GLSL_HASH}
         #ifdef PHOTO
@@ -748,7 +798,10 @@ export async function makeMaterials(csm) {
             // wear
             float stone = smoothstep(.35, .75, mm.a), blot = smoothstep(.38, .7, n.g * .6 + b.g * .4 + .22 * rStop);
             c *= 1. + rOn * .10 * (1. - track - drip);
-            c *= 1. - track * (.17 + .16 * b.r) * (1. - .5 * fresh); rough -= track * (.10 + .20 * stone);
+            // Wheel paths darken near the stop line. Fade the narrow skid marks
+            // before they are smaller than a pixel.
+            float rubber = track * rStop * (.16 + .14 * n.g) * (1. - smoothstep(.08, .45, w));
+            c *= 1. - (track * (.17 + .16 * b.r) + rubber) * (1. - .5 * fresh); rough -= track * (.10 + .20 * stone);
             c *= 1. - drip * (.12 + (.16 + .34 * rStop) * blot) * vec3(.94, 1., 1.06); rough -= drip * blot * (.08 + .2 * rStop);
             if (px < .05) {
               vec2 g = floor(p / .31), q = (fract(p / .31) - .3 - .4 * vec2(h21(g + 3.), h21(g + 4.))) * .31; float r = .012 + .05 * h21(g + 6.) * h21(g + 7.);
@@ -958,12 +1011,21 @@ export async function makeMaterials(csm) {
         #ifdef PHOTO
           if (vLayer == 0 && vTurn > .7) wet = 0.; // under a roof, see spans.js
         #endif
+        if (uSnow > .01 && vLayer != 6 && vLayer != 9 && wet > .001) {
+          float drift = texture2D(tNoise, vWP.xz * .042).r + .45 * texture2D(tNoise, vWP.xz * .49).g;
+          float blanket = vLayer == 0 ? .21 + .63 * smoothstep(.44, .99, drift) : .93;
+          #ifdef PHOTO
+            if (vLayer == 0) blanket *= 1. - .76 * clamp(track, 0., 1.);
+          #endif
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.76,.82,.92) * (.8 + .17 * drift), blanket * uSnow);
+          wet *= 1. - .9 * blanket;
+        }
         if (wet > .001 && vLayer != 6) {
           bool hard = vLayer < 3 || vLayer > 7 && vLayer != 10;
           float pud = hard ? smoothstep(.70 - .115 * wet, .73 - .075 * wet, a.r * .55 + b.r * .45 + (m.a - .5) * .1 DIP) : 0.;
           pud *= wet;
           fWater = hard ? max(wet * .55, pud) : wet * .15;
-          diffuseColor.rgb *= 1. - ((vLayer == 0 ? .5 : hard ? .6 : .35) + (hard ? .16 * uNight : 0.)) * wet; // at night the light goes on along the street and not back to us
+          diffuseColor.rgb *= 1. - (vLayer == 0 ? .36 + .045 * uNight : hard ? .6 + .16 * uNight : .35) * wet;
           nn *= 1. - .6 * wet; // water fills the roughest of it
           fRough = mix(fRough, vLayer == 0 ? .42 : .46, wet * (hard ? 1. : .4));
           fRough = mix(fRough, .035, pud);
@@ -974,7 +1036,9 @@ export async function makeMaterials(csm) {
           }
         }
         fNormal = vLayer == 9 ? vWN : normalize(vWN + vec3(nn.x, 0., -nn.y));
-        fGlow = diffuseColor.rgb * vec3(1., .64, .33) * uNight * .012;`.replace('DIP', photo ? '+ .035 * track + .10 * rOn * smoothstep(1.3, .1, rK) - .05 * rOn * smoothstep(2., 5., rK)' : '')) // water stands in the ruts and runs to the kerb
+        fGlow = diffuseColor.rgb * vec3(1., .64, .33) * uNight * .012;
+        // Keep the asphalt readable in the unlit strip just behind the headlights.
+        if (vLayer == 0) fGlow += vec3(.005, .0057, .0066) * uNight * (.6 + .4 * wet) * (.7 + .6 * a.g);`.replace('DIP', photo ? '+ .035 * track + .10 * rOn * smoothstep(1.3, .1, rK) - .05 * rOn * smoothstep(2., 5., rK)' : '')) // water stands in the ruts and runs to the kerb
       .replace('#include <aomap_fragment>', `
         if (fWater > .02) {
           vec3 V = normalize(vWP - cameraPosition);
@@ -990,7 +1054,8 @@ export async function makeMaterials(csm) {
           #else
             float lost = mix(.13, .5, mirror);
           #endif
-          reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular * lost, hit.rgb * F * mix(.4, .85, mirror), hit.a);
+          float blend = vLayer == 0 ? hit.a * (1. - .32 * uNight) : hit.a;
+          reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular * lost, hit.rgb * F * mix(.4, .85, mirror), blend);
         }
         if (vLayer == 0) {
           float dull = mix(${GLARE}, 1., smoothstep(0., .3, uWet));
@@ -1008,19 +1073,31 @@ export async function makeMaterials(csm) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = kind; vWP = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        precision highp sampler2DArray; uniform sampler2D tNoise; uniform float uWet; varying float vK; varying vec3 vWP; float pRough = .7;
+        precision highp sampler2DArray; uniform sampler2D tNoise; uniform float uWet, uNight; varying float vK; varying vec3 vWP; float pRough = .7;
         ${photo ? `uniform sampler2DArray tSurfMat; ${ROAD_GLSL}` : ''}`)
       .replace('#include <map_fragment>', photo ? `
         // worn off the stones first, most of all where the wheels cross it; what is left goes grey
         vec2 p = vWP.xz; road(p); vec3 w1 = texture2D(tNoise, p * .33).rgb, w2 = texture2D(tNoise, p * .021).rgb;
         float x = (rL - .78) / .30, track = rOn * exp(-x * x), stone = texture(tSurfMat, vec3(p / ${GROUND_SIZE[0].toFixed(1)}, 0.), -.5).a;
         float wear = .20 + .34 * w2.r + .34 * track + .5 * (w1.b * .5 + w1.g * .5 - .3) + .6 * (stone - .5);
-        diffuseColor.a = smoothstep(.62, .44, wear) * .94 * opacity;
-        diffuseColor.rgb = (vK > .5 ? vec3(.70, .44, .05) : vec3(.60, .60, .58)) * (.80 + .28 * w1.g) * (1. - .22 * track) * (1. - .16 * smoothstep(.5, .75, w2.g)) * (1. - .4 * uWet);
+        float zebra = step(1.5, vK) * step(vK, 2.5);
+        diffuseColor.a = mix(.94, .35 + .62 * zebra, smoothstep(.40, .68, wear)) * opacity;
+        diffuseColor.rgb = (abs(vK - 1.) < .25 ? vec3(.76, .49, .05) : vec3(.66, .66, .63)) * (.80 + .28 * w1.g) * (1. - .20 * track) * (1. - .13 * smoothstep(.5, .75, w2.g)) * (1. - .26 * uWet);
         pRough = .62 + .2 * stone;` : `
         vec3 w1 = texture2D(tNoise, vWP.xz * .33).rgb, w2 = texture2D(tNoise, vWP.xz * .021).rgb;
-        if (w1.b * .55 + w1.g * .6 < .36 + .22 * w2.r) discard;
-        diffuseColor.rgb = (vK > .5 ? vec3(.72, .47, .06) : vec3(.62, .62, .6)) * (.7 + .4 * w1.g) * (1. - .4 * uWet);`)
+        if (vK < 1.5 && w1.b * .55 + w1.g * .6 < .32 + .2 * w2.r) discard;
+        diffuseColor.rgb = (abs(vK - 1.) < .25 ? vec3(.76, .49, .06) : vec3(.66, .66, .63)) * (.7 + .4 * w1.g) * (1. - .26 * uWet);`)
+      .replace('#include <emissivemap_fragment>', `
+        // Glass beads return the cab's actual low beam, including on wet roads.
+        // Widen a distant stud to a pixel and scale its intensity by coverage.
+        float pixel = max(.001, fwidth(vK)), stud = (1. - smoothstep(.018, .018 + pixel, abs(vK - 4.93))) * min(1., .055 / pixel);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.90, .92, .87), stud);
+        diffuseColor.a = max(diffuseColor.a, stud * opacity);
+        totalEmissiveRadiance += diffuseColor.rgb * uNight * (.026 + .024 * uWet);
+        diffuseColor.a = max(diffuseColor.a, .67 * uNight * opacity);
+        #if NUM_SPOT_LIGHTS > 0
+          fThrown = 1.55 + .52 * uWet + 6. * stud;
+        #endif`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(pRough, .25, uWet);');
   });
 

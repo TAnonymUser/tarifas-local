@@ -30,6 +30,7 @@ const KEYS = [
     step between the sizes of their picture. */
 export const heaven = (soft) => /* glsl */ `
 uniform vec3 zenith, horizon, sunCol, sunDir; uniform float night, time, glow, cover; uniform sampler2D tNoise;
+uniform vec3 bolt;
 ${NEW ? '#define PHOTO\n uniform sampler2D tCloud; uniform float dim, dusk; ' + EYES : ''}
 float hash(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 vec3 heaven(vec3 d){
@@ -81,6 +82,15 @@ vec3 heaven(vec3 d){
     col = mix(col, cc, cover * smoothstep(-.05, .04, d.y) * mix(smoothstep(.62 - .5 * cover, .8 - .5 * cover, n), 1., cover));
   }
   STARS
+  if (bolt.z > .002 && d.y > 0.) {
+    float toward = max(0., dot(d.xz, bolt.xy));
+    float y = d.y, kink = sin(31.*y)*.014 + sin(84.*y)*.006 + sin(319.*y)*.002;
+    float x = dot(d.xz, vec2(-bolt.y, bolt.x)) + kink + .13 * y;
+    float fork = abs(x - .46 * (.20 - y) + kink * .47);
+    float vein = exp(-530. * abs(x)) + .38 * exp(-680. * fork) * step(y, .20);
+    col += vec3(.54,.65,1.) * bolt.z * pow(toward, 4.) *
+      (.45 + (.42 * exp(-14. * abs(x)) + 6. * vein) * (1. - smoothstep(.34,.52,y)));
+  }
   col += vec3(.052, .034, .022) * night * exp(-up * 5.); // the city's own glow
   if (d.y < 0.) col = mix(horizon * .9, vec3(.30, .28, .25) * (.25 + horizon) * .8, smoothstep(0., .3, -d.y));
   #ifdef PHOTO
@@ -101,6 +111,7 @@ export class Sky {
     this.sun = new THREE.Vector3(0, 1, 0);
     this.dusk = { value: 0 }; // 1 while the sun stands on the horizon
     this.uniforms = {
+      bolt: { value: new THREE.Vector3() },
       zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() },
       sunDir: { value: this.sun }, cover: { value: 0 }, night: U.night, tNoise: U.noise, time: U.time, glow: { value: 1 },
       tCloud: { value: null }, dim: { value: 1 }, tEyes: U.eyes, dusk: this.dusk,
@@ -187,6 +198,11 @@ export class Sky {
     fog.density = CLEAR + 0.0011 * cover * cover;
     this.haze = (0.00016 + 0.0003 * (1 - THREE.MathUtils.smoothstep(elev, 4, 30))) * (1 - 0.4 * cover) * this.air;
     this.exposure = lerp(6) * (1 + 0.62 * day) * (1 + 0.1 * cover);
+    if (this.storm) this.exposure *= .79;
+    if (this.flash) {
+      this.hemi.intensity *= 1 + this.flash * 1.8;
+      this.bounce.intensity += this.flash * .24;
+    }
     this.renderer.toneMappingExposure = this.exposure;
     // waits: the light that is there will do for now
     if (!(this.waits && this.env) && (Math.abs(elev - this.lastElev) > Math.max(1.2, Math.abs(elev) / 10) || // high up, or deep in the night, it changes little

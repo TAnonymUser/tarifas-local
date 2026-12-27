@@ -5,6 +5,7 @@ import { hourAt, skyAt } from '../src/game/clock.js';
 import { apart, toBits } from '../src/game/decks.js';
 import { Round, Trail } from '../src/game/errands.js';
 import { BOTH, Flow, USUAL } from '../src/game/flow.js';
+import { Incidents } from '../src/game/incidents.js';
 import { Nav } from '../src/game/nav.js';
 import { both, SHEETS } from '../src/game/sheets.js';
 import { Squares } from '../src/game/squares.js';
@@ -129,6 +130,7 @@ export const touches = (p: { x: number; z: number }, c: Car) => Math.hypot(c.x -
 
 export class Streets {
   readonly flow: Flow;
+  private localEvents?: Incidents;
   pages = new Map<string, Page>();
   protected last = 0;
   private beat = 0;
@@ -140,6 +142,7 @@ export class Streets {
   /** say: for the few things that do not go with the rest. */
   constructor(protected nav: Nav, protected say: (id: string, m: object) => void = () => {}) {
     this.flow = new Flow(nav, USUAL);
+    if (process.env.CITY_HOST === 'localhost') this.localEvents = new Incidents(this.flow);
     this.flow.thrift = true;
     this.flow.rush = RUSH;
     this.flow.onHonk = (c: Car) => (c.honk = this.last);
@@ -172,6 +175,7 @@ export class Streets {
     flow.cabs = all.filter((p) => p.here);
     flow.people = { walkers: all.flatMap((p) => (now - p.walked < CROSSING ? p.walkers : [])) };
     flow.fill(all, hour);
+    this.localEvents?.update(dt, flow.cabs);
     if (all.length) flow.step(dt, all, skyAt(now).rain);
     for (const p of all) {
       if (this.beat % 3 === 0) p.trail.update(p), this.report(p);

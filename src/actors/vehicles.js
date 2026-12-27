@@ -425,6 +425,18 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
             }
             if (licence > 126.5) base = vec3(.02, .08, .55), fE = vec3(.01, .06, .6) * (.4 + uNight);
           }
+          ${I.goods ? `if (licence > 125.5 && p.y > .38 && p.y < 2.3 && p.x < L0 - .48 && (abs(n.z) > .54 || abs(n.x) > .54)) {
+            float band = abs(p.y - .92);
+            if (band < .24) { base = band > .17 ? vec3(.015,.07,.5) : vec3(.93,.69,.006); fThrown = 2.; }
+            vec2 q = vec2(abs(n.z) > .54 ? p.x + 1.24 : p.z, p.y - 1.69);
+            if (n.x < -.5 || abs(n.z) > .54) {
+              if (length(q) < .465) base = vec3(.85,.89,.95);
+              float star = min(abs(q.x),abs(abs(q.x)*.5 - abs(q.y)*.866));
+              if (length(q)<.398 && star<.081) base = vec3(.006,.078,.5);
+              if (abs(q.x)<.024 && abs(q.y)<.29) base = vec3(.94);
+            }
+            if(n.x < -.55 && p.y < .69) base = mod(floor((abs(p.z)-p.y)*6.),2.) > .5 ? vec3(.78,.045,.02) : vec3(.93,.7,.01);
+          }` : ''}
           diffuseColor.rgb = base;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fR;')
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= fCoat;')

@@ -6,6 +6,7 @@ import { pose, walk } from './gait.js';
 import { U } from '../world/materials.js';
 import { casts, CLOSE, MIDDLE } from '../world/rings.js';
 import { ZEBRA } from '../game/nav.js';
+import { apart } from '../game/decks.js';
 import { dressed, quarter, theirs } from '../world/quarters.js';
 import { KEEN, LEAN } from '../level.js';
 import { Passenger } from '../cab/passenger.js';
@@ -13,6 +14,17 @@ import { far, near, posed, SEAT } from './body.js';
 
 const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const ground = { deck: 0 };
+
+export function crossingRisk(p, car, speed, from, till) {
+  if (apart(car, p) || Math.abs(car.v) < 3 || from > 3) return false;
+  const dx = p.link.x - p.x, dz = p.link.z - p.z, pace = speed / (Math.hypot(dx, dz) || 1);
+  const c = Math.cos(car.h), s = Math.sin(car.h), x = p.x - car.x, z = p.z - car.z;
+  const closing = car.v - pace * (dx * c + dz * s);
+  const t = (x * c + z * s) / closing;
+  return t > 0 && t >= from - .45 && t <= Math.min(3, till + .45)
+    && Math.abs((z + dz * pace * t) * c - (x + dx * pace * t) * s) < 2;
+}
 const TOPS = [0x2a3548, 0x6e2a28, 0xdedad0, 0x37503f, 0x17181c, 0x7e8790, 0xb8a47e, 0x4e3a55, 0x9c4a35, 0x486580, 0xcfcabd, 0x5c6040, 0x22252b, 0x3a3c40, 0x8b9bb0, 0xc7b9a4];
 const LEGS = [0x1d2638, 0x1c1e22, 0x54514a, 0x35476a, 0x7d7059, 0x242424, 0x2b3a57, 0x44423e];
 const HAIR = [0x120d0a, 0x20150e, 0x32241a, 0x7f7b76, 0xb8b4ae, 0x5a3f25, 0x160f0b, 0x24190f];
@@ -31,7 +43,7 @@ export function look(r = Math.random) {
 }
 
 const PARTS = `#include <common>
-      attribute float slot, limb; attribute vec4 woman, fat, iWear, iPose, iKind, iStep; attribute vec3 iFeet; uniform float uTime;
+      attribute float slot, limb; attribute vec4 woman, fat, iWear, iPose, iKind, iStep, iFeet; uniform float uTime;
       mat2 rot2(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
       vec3 dye(float f){ vec3 c = mod(floor(f / vec3(65536., 256., 1.)), 256.) / 255.; return c * c; }`;
 const POSED = `
@@ -67,6 +79,12 @@ const POSED = `
           objectNormal.yz = rot2(-w) * normal.yz;
         }
       } else if (limb > 4.5 && iPose.w < .5) q = vec3(0., 1., 0.);
+      // Counter-rotation of the shoulders, and a glance along the street.
+      // Use the same joint transforms for shadows. Umbrellas follow the hand.
+      float shoulders = -.14 * iPose.x * smoothstep(.96, 1.36, stood.y);
+      float head = limb < .5 ? iFeet.w * smoothstep(1.40, 1.53, stood.y) : 0.;
+      q.xz = rot2(shoulders + head) * q.xz;
+      objectNormal.xz = rot2(shoulders + head) * objectNormal.xz;
       if (gone) q = vec3(0., 1., 0.);`, PLACED = 'vec3 transformed = q; transformed.y += iFeet.z;';
 const shader = (s) => {
   s.vertexShader = s.vertexShader
@@ -118,7 +136,7 @@ shade.onBeforeCompile = (s) => {
 export function pool(geo, mat, max, rings = CLOSE | MIDDLE, outside = true) {
   const g = geo.clone();
   const a = {};
-  for (const [k, n] of [['iWear', 4], ['iPose', 4], ['iKind', 4], ['iStep', 4], ['iFeet', 3]]) {
+  for (const [k, n] of [['iWear', 4], ['iPose', 4], ['iKind', 4], ['iStep', 4], ['iFeet', 4]]) {
     a[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute(k, a[k]);
   }
@@ -146,7 +164,8 @@ export function write(pl, i, p, y) {
   pose(p, _g);
   const { iStep: { array: S }, iFeet: { array: F }, iPose: { array: A } } = pl.a;
   for (let k = 0; k < 4; k++) S[i * 4 + k] = _g[k];
-  for (let k = 0; k < 3; k++) F[i * 3 + k] = _g[4 + k];
+  for (let k = 0; k < 3; k++) F[i * 4 + k] = _g[4 + k];
+  F[i * 4 + 3] = p.glance || 0;
   (A[i * 4] = _g[7]), (A[i * 4 + 1] = _g[8]), (A[i * 4 + 2] = p.wave || 0), (A[i * 4 + 3] = p.umbrella ? 1 : 0);
 }
 export function flush(pl, n) {
@@ -224,7 +243,8 @@ export class People {
     const sgn = !this.path(hit.e, 1) ? -1 : !this.path(hit.e, -1) ? 1 : Math.random() < 0.5 ? 1 : -1, P = this.path(hit.e, sgn);
     const p = { lane: Math.random(), shy: 0, h: 0, v: 1.05 + Math.random() * 0.5, phase: Math.random() * 6, stride: 0, look: look(), dodge: 0, brolly: Math.random() < 0.72, held: 0 };
     this.enter(p, hit.e, sgn, Math.min(Math.max(hit.s, P[0]), P[1]), Math.random() < 0.5 ? 1 : -1);
-    [p.x, p.z] = this.spot(p.e, p.sgn, p.s, p.lane);
+    const [x, z, ax, az] = this.spot(p.e, p.sgn, p.s, p.lane);
+    Object.assign(p, { x, z, h: Math.atan2(az * p.dir, ax * p.dir) });
     dressed(p.look, quarter(p.x, p.z), theirs(p.x, p.z).wear);
     this.walkers.push(p);
   }
@@ -323,13 +343,17 @@ export class People {
   clear(p) {
     const { nav, traffic } = this, t = traffic ? traffic.time : 0;
     for (const r of p.link.roads) {
-      const from = r.from / 1.3, till = (r.to + 0.6) / 1.3;
+      const speed = p.v || 1.3, from = r.from / speed, till = (r.to + 0.6) / speed;
+      // A green signal won't stop a speeding taxi. Check the actual point and
+      // time at which the pedestrian and the taxi would enter the same lane.
+      if (this.cab && crossingRisk(p, this.cab, speed, from, till)) return false;
       if (r.sig) {
         if (![0, from, till].every((s) => nav.walk(r.e, r.node === r.e.b ? 1 : -1, t + s))) return false;
         continue;
       }
       const [mx, mz] = nav.at(r.e, r.s, 1), hurry = p.wait > 9;
       for (const c of traffic ? [...traffic.cars, ...traffic.cabs] : [this.cab]) {
+        if (apart(c, p)) continue;
         const dx = mx - c.x, dz = mz - c.z, d = Math.hypot(dx, dz), v = Math.abs(c.v);
         if (d > 48 || (dx * Math.cos(c.h) + dz * Math.sin(c.h)) * Math.sign(c.v || 1) < 0 || Math.abs(-dx * Math.sin(c.h) + dz * Math.cos(c.h)) > r.e.hw + 5) continue;
         if (hurry ? d < 7 + (v * v) / 4 && v > 0.5 : v > 0.5 && d / v < till + 1.5) return false;
@@ -340,6 +364,7 @@ export class People {
   /** Is somebody's car in the way of the next step? */
   blocked(x, z) {
     for (const c of this.traffic ? [...this.traffic.cars, ...this.traffic.cabs] : [this.cab]) {
+      if (apart(c, ground)) continue;
       const dx = x - c.x, dz = z - c.z;
       if (dx * dx + dz * dz > ((c.len || 4.4) / 2 + 2.3) ** 2) continue;
       const u = dx * Math.cos(c.h) + dz * Math.sin(c.h), w = -dx * Math.sin(c.h) + dz * Math.cos(c.h);
@@ -385,7 +410,9 @@ export class People {
         W.splice(i, 1);
         continue;
       }
-      const v = p.v * (rain > 0.3 && !p.brolly ? 1.9 : 1) * p.slow;
+      const rush = p.brolly ? 0 : Math.min(1, Math.max(0, (rain - .12) / .48));
+      p.rush = (p.rush || 0) + (rush - (p.rush || 0)) * (1 - Math.exp(-dt * 2));
+      const v = p.v * (1 + .85 * p.rush) * p.slow;
       let tx, tz, fx, fz, going = 1, slow = 1;
       if (p.mode === 'cross') {
         (tx = p.link.x + p.ax), (tz = p.link.z + p.az);
@@ -442,11 +469,12 @@ export class People {
       // jump clear of the cab
       const u = dx * c + dz * s, w = -dx * s + dz * c;
       const fast = Math.abs(player.v);
-      if (Math.abs(w) < 1.75 && u * Math.sign(player.v || 1) > -2.6 && Math.abs(u) < 3 + fast * 0.75 && fast > 1) {
+      if (!apart(player, p) && Math.abs(w) < 1.75 && u * Math.sign(player.v || 1) > -2.6 && Math.abs(u) < 3 + fast * 0.75 && fast > 1) {
         const k = Math.sign(w) || 1;
-        p.dodge = 0.9;
-        p.x += -s * k * dt * 6;
-        p.z += c * k * dt * 6;
+        p.dodge = .38;
+        const step = Math.min(1.85 - Math.abs(w), dt * (3.4 + 2.6 * Math.max(0, 1 - Math.abs(u) / 8)));
+        p.x += -s * k * step;
+        p.z += c * k * step;
         p.h += wrap(Math.atan2(c * k, -s * k) - p.h) * Math.min(1, dt * 14);
         if (Math.abs(u) < 5 && fast > 4 && !p.scared) (p.scared = 6), this.onScare?.(p);
       }
@@ -460,6 +488,9 @@ export class People {
         else if (going || p.mode === 'wait') this.go(p, dt, tx, tz, v, fx, fz);
         if (l > 2.5 && p.mode === 'walk') p.s -= v * dt * p.dir; // jumped aside: let them catch up
       }
+      const glance = p.mode === 'wait' ? .79 * Math.sin(p.wait * 3.6 + p.lane * 2)
+        : d < 9 && fast > 1 && !apart(player, p) ? Math.min(.82, Math.max(-.82, wrap(Math.atan2(-dz, -dx) - p.h))) : 0;
+      p.glance = (p.glance || 0) + (glance - (p.glance || 0)) * (1 - Math.exp(-dt * 6));
       walk(p, dt);
       p.on = p.mode === 'cross' ? !!p.link.cross : p.mode === 'way' && p.road > 0;
       p.umbrella = p.brolly && rain > 0.12;

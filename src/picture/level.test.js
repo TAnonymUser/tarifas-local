@@ -71,6 +71,8 @@ test('every machine begins with all of it, and goes without what it lost its gra
     assert.deepEqual([p.without, p.earn()], [['plates', 'hands'], 'plates']);
     p = await old();
     assert.deepEqual([p.without, p.earn()], [['hands'], 'hands']);
+    const same = Date.now();
+    kept['tarifas-earned'] = JSON.stringify({ plates: same, hands: same }); // also on a coarse clock
     p = await old();
     assert.deepEqual([p.without, p.earn(), p.shed(true)], [[], undefined, 'hands'], 'the one that came last is to blame');
     p = await old();

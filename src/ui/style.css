@@ -951,3 +951,115 @@ body:not(.padded) .for-pad, .padded :is(.for-keys, .for-touch) { display: none !
 .padded :is(a, button):focus { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px var(--ink); } /* to be seen on yellow, on paper and on black */
 .padded.touch .playing .pads { display: none; }
 .padded.touch .help { display: block; }
+
+/* Local garage. Use the same ink, yellow and windscreen angle as the poster. */
+.options .mix-road { flex-wrap: wrap; gap: 8px; border-bottom: 0; }
+.mix-road .chips { flex: 1 1 240px; max-width: 325px; }
+.menu .to-garage { display: flex; align-items: center; gap: .55em; width: min(100%, 370px); margin-top: 20px; padding: 10px 12px; border: 2px solid currentColor; background: transparent; color: inherit; font-size: 17px; font-weight: 850; cursor: pointer; }
+.to-garage svg { width: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.to-garage span { margin-left: auto; font-size: .79em; font-weight: 600; }
+.to-garage b { font-size: 1.5em; line-height: .8; }
+@media (hover: hover) { .menu .to-garage:hover { background: var(--ink); color: var(--cab); border-color: var(--ink); } }
+@media (min-width: 721px) and (min-height: 521px) { .sheet.garage { --edge: clamp(530px, 51vw, 680px); } }
+.garage .bench { max-width: 555px; font-variant-numeric: tabular-nums; padding-bottom: 20px; }
+.garage header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.garage header strong { display: block; margin-top: 7px; font-size: 16px; }
+.garage .taxi-side { color: var(--cab); width: min(52%, 260px); }
+.garage[data-fast="0"] .streak, .garage[data-fast="1"] .fast { opacity: 0; }
+.garage .results { display: grid; grid-template-columns: 1fr 1fr 1.15fr; align-items: end; gap: 8px; padding: 13px 0; border-block: 2px solid #f3eee056; font-size: 14px; font-weight: 600; }
+.garage .results span { display: block; margin-bottom: 4px; }
+.garage .results b { color: var(--cab); font-size: 32px; line-height: 1; letter-spacing: -.035em; }
+.garage .conditions, .garage .saved { color: #d3ccbd; font-size: 13px; font-weight: 500; line-height: 1.4; margin-top: 9px; }
+.garage .chips { margin: 20px 0 7px; }
+.garage .part { display: grid; grid-template-columns: 1.2fr 1fr 34px; gap: 14px; align-items: center; padding: 13px 0; border-bottom: 1px solid #f3eee035; font-weight: 750; font-size: 17px; }
+.garage .part small { display: block; margin-top: 3px; color: #ccc5b7; font-size: 13px; font-weight: 500; }
+.garage output { text-align: right; color: var(--cab); font-size: 16px; }
+.garage input { appearance: none; width: 100%; min-width: 0; height: 36px; margin: 0; background: linear-gradient(90deg, var(--cab) var(--fill), #5e5a52 var(--fill)) center / 100% 6px no-repeat; cursor: pointer; }
+.garage input::-webkit-slider-thumb { appearance: none; background: var(--paper); border: 2px solid var(--ink); width: 16px; height: 25px; border-radius: 3px; }
+.garage input::-moz-range-thumb { background: var(--paper); width: 14px; height: 23px; border: 2px solid var(--ink); border-radius: 3px; }
+.garage .done { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; margin-top: 17px; width: 100%; background: var(--cab); color: var(--ink); font-size: 18px; font-weight: 800; border: none; cursor: pointer; }
+.garage .done:hover { background: #ffcb41; }
+.garage .done span { font-size: 25px; line-height: 1; }
+@media (max-width: 900px), (max-height: 690px) {
+  .menu .to-garage { margin-top: 12px; font-size: 15px; padding: 7px; }
+  .garage .part { font-size: 15px; padding-block: 9px; gap: 8px; }
+  .garage .part small, .garage .results, .garage .conditions, .garage .saved { font-size: 12px; }
+  .garage .results b { font-size: 25px; }
+  .garage .chips { margin: 12px 0 2px; }
+  .garage header { margin-bottom: 10px; }
+}
+@media (max-width: 380px), (max-height: 520px) {
+  .menu .to-garage { font-size: 14px; }
+  .menu .to-garage svg { display: none; }
+  .garage .chips button { font-size: 13px; }
+  .garage .results b { font-size: 21px; }
+}
+
+/* Local driving modes and instrumentation */
+.drive-modes { display: flex; max-width: 370px; border: 2px solid currentColor; margin: 16px 0 8px; font-size: 15px; }
+.drive-modes :is(a, strong) { flex: 1 1 auto; padding: 10px 6px; text-align: center; font-weight: 800; text-decoration: none; }
+.drive-modes a { color: inherit; }
+.drive-modes a:hover { background: #fff5; }
+.drive-modes strong { background: var(--ink); color: var(--cab); }
+.menu .drive-modes + .to-garage { margin-top: 0; }
+.free-drive :is(.stats, .talkbar, .menu .pass, .menu .offer, .menu .nokeys, .menu .chrome, .menu .others, .menu .fresh, .menu [data-page="code"]) { display: none !important; }
+.garage .bench-tabs { display: flex; gap: 18px; border-bottom: 1px solid #fff4; margin-top: 8px; }
+.bench-tabs button { border: 0; background: none; color: #cec8bc; font-weight: 750; padding: 11px 0; border-bottom: 3px solid transparent; cursor: pointer; }
+.bench-tabs [aria-pressed=true] { border-color: var(--cab); color: var(--cab); }
+.garage .config { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; padding-block: 6px; border-bottom: 1px solid #fff2; }
+.garage select { width: 52%; background: #393830; color: var(--paper); padding: 7px; border: 1px solid #ffffff55; font: inherit; border-radius: 3px; cursor: pointer; }
+.garage .setup-tip { color: var(--cab); font-size: 14px; margin-top: 12px; font-weight: 650; }
+.garage .drive-row { margin: 18px 0; }
+.garage .drive-row h3 { font-size: 16px; }
+.garage .drive-row .chips { margin-top: 7px; }
+.garage .recover { background: transparent; padding: 10px 14px; border: 1px solid currentColor; color: var(--paper); margin-top: 16px; font-weight: 700; cursor: pointer; }
+.garage .recover:hover { color: var(--cab); }
+.drive-meter, .drive-info { pointer-events: none; position: absolute; background: #131614e8; color: #f9f6ec; border-left: 4px solid var(--cab); box-shadow: 0 3px 20px #0004; font-variant-numeric: tabular-nums; }
+.drive-meter { bottom: 24px; right: 24px; width: 204px; padding: 9px 15px 13px; }
+.drive-readout, .drive-small, .drive-nitro:not([hidden]) { display: flex; align-items: center; gap: 7px; }
+.drive-readout b { font: 800 52px/1 var(--cond); letter-spacing: -.025em; }
+.drive-readout span { font-size: 13px; font-weight: 700; margin-top: 16px; }
+.drive-readout strong { background: var(--cab); color: var(--ink); font: 800 21px/1 var(--cond); margin-left: auto; padding: 6px; min-width: 36px; text-align: center; }
+.drive-band { height: 5px; background: #ffffff33; margin: 7px 0; }
+.drive-band i { display: block; height: 100%; background: var(--cab); transform-origin: left; }
+.drive-small { font-size: 12px; font-weight: 650; }
+.drive-small em { margin-left: auto; font-style: normal; color: var(--cab); }
+.drive-nitro { color: #71edff; font-size: 11px; font-weight: 800; margin-top: 6px; }
+.drive-nitro .drive-band { flex: 1; height: 4px; }
+.drive-nitro i { background: currentColor; }
+.drive-nitro.boost i { box-shadow: 0 0 9px currentColor; }
+body:not(.touch) .playing:has(.drive-meter:not([hidden])) .toast { bottom: 184px; }
+.touch .playing:has(.drive-meter:not([hidden])) .toast { top: 182px; }
+.drive-info { left: 22px; top: 16px; padding: 10px 15px; font-size: 13px; }
+.drive-info b { display: block; margin-bottom: 5px; color: var(--cab); }
+.drive-info strong { margin-left: 12px; }
+.drive-jump { position: absolute; right: calc(7vw + 22px); top: calc(6vh + 22px); background: var(--cab); color: var(--ink); min-height: 48px; border: 2px solid currentColor; padding: 8px 18px; font-size: 17px; font-weight: 800; cursor: pointer; pointer-events: auto; box-shadow: 0 6px 20px #0003; }
+.drive-jump:hover { background: #ffcd53; }
+.drive-jump:disabled { cursor: progress; }
+.full-beam { position: absolute; right: 24px; bottom: 171px; background: #102959ed; color: #b6e4ff; border: 1px solid #6bbcff; font-size: 13px; font-weight: 750; padding: 6px 11px; border-radius: 6px; }
+.full-beam svg { margin-right: 7px; vertical-align: middle; }
+body:not(.touch) .playing:has(.full-beam:not([hidden])) .toast { bottom: 220px; }
+.conditions-page h2 { font-size: 34px; font-weight: 800; letter-spacing: -.015em; }
+.conditions-page .drive-row { margin: 14px 0 0; }
+.conditions-page .drive-row h3 { margin: 0; font-weight: 700; }
+.conditions-page .drive-row .chips { margin: 6px 0 0; }
+.conditions-page { container-type: inline-size; }
+@container (min-width: 425px) {
+  .drive-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+}
+.conditions-page .chips button { font-size: 14px; padding: 5px 8px; min-height: 38px; }
+.conditions-page [data-set=sky] { display: grid; grid-template-columns: repeat(3, 1fr); }
+@container (min-width: 524px) {
+  .conditions-page [data-set=sky] { display: flex; }
+}
+@container (max-width: 335px) {
+  .conditions-page [data-set=sky] { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 720px), (max-height: 630px) {
+  .drive-modes { margin-top: 9px; font-size: 14px; }
+  .drive-modes :is(a, strong) { padding: 7px 3px; }
+  .drive-meter { right: 10px; bottom: 12px; transform: scale(.8); transform-origin: right bottom; }
+  .touch .drive-meter { bottom: auto; top: 52px; transform-origin: right top; }
+  .drive-info { left: 10px; top: 12px; font-size: 11px; padding: 7px 9px; }
+  .drive-jump { top: calc(6vh + 82px); font-size: 15px; }
+}

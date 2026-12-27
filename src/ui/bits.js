@@ -24,9 +24,10 @@ const only = (a, b) => (a === 'Space' || a === 'lb' ? 'with-talk' : b.includes('
 const lines = (list, drawn, rest = '') => list.map(([a, b]) => `<span class="${only(a, b)}${rest}">${drawn(a)}${b}</span>`).join('');
 const key = (a) => `<kbd>${a}</kbd>`, button = (a) => `<i>${a.split(' ').map((id) => cap(id)).join('')}</i>`;
 /** The keys, or the buttons of a controller for whoever drives with one. With thumbs there is nothing of it: what one can do there is on the screen. */
-export function keyList() {
+export function keyList(localVoice = false) {
   const e = el('section', 'all', `<div class="for-keys">${lines(KEYS, key)}${lines(MORE, key, ' rest')}</div><div class="for-pad">${lines(BUTTONS, button)}${lines(MORE_BUTTONS, button, ' rest')}</div>
     <button><span class="for-keys">Όλα τα πλήκτρα</span><span class="for-pad">Όλα τα κουμπιά</span></button>`);
+  if (localVoice) e.querySelectorAll('.with-talk').forEach((item) => item.classList.remove('with-talk'));
   e.lastElementChild.onclick = () => e.classList.add('whole');
   return e;
 }

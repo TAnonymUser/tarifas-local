@@ -440,10 +440,18 @@ export class City {
     return true;
   }
 
-  /** Asks for the squares that are missing round a place, the nearest first, and says how many there were. */
-  ask(x, z) {
+  /** Ground, markings and buildings should be in place before decorations.
+      Look 2.5 seconds ahead without expanding the streaming radius or the
+      number of jobs allowed per worker. The current square always wins. */
+  ask(x, z, car) {
     const ci = Math.floor((x - X0) / CHUNK), cj = Math.floor((z - Z0) / CHUNK);
     const R = this.q.radius, D = this.q.detail, n = Math.ceil(R / CHUNK);
+    const ahead = car && Math.abs(car.v) > 4 ? car.v * 2.5 : 0;
+    const ax = ahead ? x + ahead * Math.cos(car.h) : x, az = ahead ? z + ahead * Math.sin(car.h) : z;
+    const road = (i, j, d) => {
+      const nearest = ahead ? Math.min(d, apart(i, j, ax, az) + .25 * Math.abs(ahead)) : d;
+      return nearest <= 150 ? nearest - 260 : nearest;
+    };
     const want = [];
     for (let i = ci - n; i <= ci + n; i++)
       for (let j = cj - n; j <= cj + n; j++) {
@@ -451,7 +459,7 @@ export class City {
         const k = i + '_' + j;
         if (d > R || !this.exists.has(k)) continue;
         const c = this.chunks.get(k);
-        if (!c) want.push([d, i, j, 'base', k]);
+        if (!c) want.push([road(i, j, d), i, j, 'base', k]);
         else if (d < D && c.base === 'on' && !c.detail) want.push([d - 100, i, j, 'detail', k]);
       }
     want.sort((a, b) => a[0] - b[0]);
@@ -461,6 +469,18 @@ export class City {
       if (!this.request(i, j, type, c)) break;
       this.chunks.set(k, c);
     }
+    // Workers finish out of order. Bring the most urgent road to the front
+    // without doing extra GPU uploads in a frame.
+    if (this.ready.length > 1) {
+      let first = 0, best = -100;
+      for (let k = 0; k < this.ready.length; k++) {
+        const { type, i, j } = this.ready[k];
+        if (type !== 'base') continue;
+        const priority = road(i, j, apart(i, j, x, z));
+        if (priority < best) first = k, best = priority;
+      }
+      if (first) this.ready.unshift(...this.ready.splice(first, 1));
+    }
     return want.length;
   }
   /** The first squares while the rest of the start is being made: the workers have nothing else to do then. Nothing here needs the graphics card. */
@@ -469,7 +489,7 @@ export class City {
     if (this.ready.length) this.mount(this.ready.shift());
   }
 
-  update(x, z, dt, budget = 1) {
+  update(x, z, dt, budget = 1, car) {
     const R = this.q.radius, D = this.q.detail;
     if (!(Math.hypot(x - this.sx, z - this.sz) < 40)) { // the first time as well, when there is no last place yet
       Object.assign(this, { sx: x, sz: z });
@@ -477,7 +497,7 @@ export class City {
       this.landmarks?.look(x, z, this.q.skyline);
       this.coast?.boats?.update(x, z, Math.min(this.q.skyline, LEAN ? 400 : 900));
     }
-    const missing = this.ask(x, z);
+    const missing = this.ask(x, z, car);
     this.lampHead.color.setRGB(0.55, 0.55, 0.52).lerp(this.hot ??= new THREE.Color().setRGB(11, 7.4, 4), U.night.value);
     this.dressing.bulbs?.color.setRGB(0.8, 0.79, 0.74).lerp(this.warm ??= new THREE.Color().setRGB(4.6, 3.5, 2.2), U.night.value);
     (U.crown.value.x = x), (U.crown.value.y = z);

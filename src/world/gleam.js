@@ -71,7 +71,8 @@ export class Gleam {
           float F = .03 + .97 * far * far * far * far * far, G = .5 / (nl * sqrt(nv * nv * (1. - r * r) + r * r) + nv * sqrt(nl * nl * (1. - r * r) + r * r));
           vec3 c = vTone * (.45 * D * F * G * nl / d2);
           float most = max(c.r, max(c.g, c.b)), side = 1. - vAt.x * vAt.x;
-          gl_FragColor = vec4(c / (1. + most * .4) * side * side * smoothstep(0., .12, vAt.y) * smoothstep(1., .9, vAt.y), 1.);
+          // Give several adjacent lamps room to overlap without erasing the lane markings.
+          gl_FragColor = vec4(.48 * c / (1. + most * 1.65) * side * side * smoothstep(0., .12, vAt.y) * smoothstep(1., .9, vAt.y), 1.);
         }`,
     }));
     this.mesh.frustumCulled = false;

@@ -908,7 +908,12 @@ export class Cabin {
     const a0 = Math.PI * 0.75, span = Math.PI * 1.5;
     this.needles[0].rotation.z = -(a0 + span * Math.min(rpm / 7, 1));
     this.needles[1].rotation.z = -(a0 + span * Math.min(speed / 200, 1));
-    if (flags.gear + flags.clock !== this.infoKey) (this.infoKey = flags.gear + flags.clock), this.drawInfo(flags), this.watch.set(flags.clock);
+    const kmh = Math.round(speed), info = flags.gear + flags.clock + '/' + kmh;
+    if (info !== this.infoKey) {
+      this.infoKey = info;
+      this.drawInfo(flags, kmh);
+      if (this.lastClock !== flags.clock) this.watch.set(this.lastClock = flags.clock);
+    }
     const key = '' + flags.lights + flags.brake;
     if (key === this.dialKey) return;
     this.dialKey = key;
@@ -974,7 +979,7 @@ export class Cabin {
     t.needsUpdate = true;
   }
 
-  drawInfo({ gear, clock }) {
+  drawInfo({ gear, clock }, kmh) {
     const { g, t } = this.info;
     g.clearRect(0, 0, 172, 268);
     g.textAlign = 'center';
@@ -983,6 +988,21 @@ export class Cabin {
     g.beginPath();
     g.roundRect(0, 0, 172, 268, 12);
     g.fill();
+    if (kmh > 0) {
+      g.fillStyle = '#ffcb57';
+      g.font = 'bold 94px "Helvetica Neue", Arial';
+      g.fillText(String(kmh), 86, 65, 164);
+      g.fillStyle = '#fff';
+      g.font = '600 38px "Helvetica Neue", Arial';
+      g.fillText('km/h', 86, 129);
+      g.font = '700 52px "Helvetica Neue", Arial';
+      g.fillText(gear, 86, 182);
+      g.fillStyle = '#b7c8ce';
+      g.font = '500 38px "Helvetica Neue", Arial';
+      g.fillText(clock, 86, 234);
+      t.needsUpdate = true;
+      return;
+    }
     g.fillStyle = '#e9f1f5';
     g.font = '600 88px "Helvetica Neue", Arial';
     g.fillText(gear, 86, 72);

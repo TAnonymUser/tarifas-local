@@ -4,13 +4,19 @@ import { U } from './materials.js';
 import { roads } from './roads.js';
 import { LOOK } from '#look';
 import { airAt, skyAt } from '../game/clock.js';
+import { CLIMATES, Storm } from '../game/climate.js';
+import { flakes } from './flakes.js';
 
 export class Weather {
   constructor(scene, city, nav, clock) {
     this.city = city;
     this.clock = clock;
     this.nav = roads.nav = nav; // wet and dry, the asphalt is worn along the lanes
-    this.mode = 'auto'; // the city's. The others, 'clear' and 'rain', are for tests
+    this.mode = 'auto';
+    this.storm = new Storm();
+    this.mist = this.snow = 0;
+    this.flakes = flakes(U.time, U.night);
+    scene.add(this.flakes);
     this.cover = this.rain = this.wet = 0;
     this.felt = 0; // the rain on the cab itself: none under a roof
     this.target = { cover: 0, rain: 0 };
@@ -70,13 +76,16 @@ export class Weather {
   }
 
   set(mode) {
-    this.mode = mode;
-    if (mode === 'clear') Object.assign(this.target, { cover: 0.05, rain: 0 });
-    if (mode === 'rain') Object.assign(this.target, { cover: 1, rain: 0.85 });
+    const profile = CLIMATES[mode];
+    this.mode = profile ? mode : 'auto';
+    this.mist = profile?.mist || 0;
+    this.snow = profile?.snow || 0;
+    if (profile) this.target = { ...profile };
+    this.storm.reset();
   }
   /** As it is now, for somebody who was not here: the last minutes in a moment. The streets take that long to dry. */
   snap() {
-    if (this.mode !== 'auto') return void Object.assign(this, { cover: this.target.cover, rain: this.target.rain, wet: this.target.rain > 0 ? 1 : this.wet });
+    if (this.mode !== 'auto') return void Object.assign(this, this.target);
     this.wet = 0;
     for (let s = 360; s >= 0; s--) this.follow(1, this.clock.frame - s * 1000);
   }
@@ -86,15 +95,23 @@ export class Weather {
     this.cover = go(this.cover, this.target.cover, 1 / 28);
     // rain waits for the clouds
     this.rain = go(this.rain, this.cover > 0.8 ? this.target.rain : 0, 1 / 14);
-    this.wet = go(this.wet, this.rain > 0.03 ? 1 : 0, this.rain > 0.03 ? this.rain / 22 : 1 / 150);
+    this.wet = go(this.wet, this.target.wet ?? (this.rain > 0.03 ? 1 : 0), this.rain > 0.03 ? this.rain / 22 : 1 / 150);
   }
 
-  update(dt, car, sky) {
+  update(dt, car, sky, sound) {
     this.follow(dt, this.clock.frame);
     sky.air = this.air ?? airAt(this.clock.frame, LOOK.airs); // air: for tests
     this.felt += ((car.roofed ? 0 : this.rain) - this.felt) * Math.min(1, dt * 6);
     U.rain.value = this.felt;
     U.wet.value = this.wet;
+    const storm = this.mode === 'storm';
+    const light = storm ? this.storm.update(dt, car.h, amount => sound?.thunder(amount)) : 0;
+    sky.mist = this.mist * (car.roofed ? .12 : 1);
+    sky.flash = this.quietSky || car.roofed ? 0 : light;
+    sky.storm = storm;
+    sky.uniforms.bolt.value.set(Math.cos(this.storm.angle), Math.sin(this.storm.angle), sky.flash);
+    U.snow.value = this.snow;
+    this.flakes.visible = !!this.snow && !car.roofed;
     this.drops.visible = this.splash.visible = this.felt > 0.01;
     if (!this.drops.visible) return;
     const c = Math.cos(car.h), s = Math.sin(car.h);

@@ -195,7 +195,10 @@ export const spent = Date.now() - stored(LOST) < 600e3;
 /** The graphics are gone. early: just after the start, so it was not the memory that ran full bit by bit: later on there is less of everything first (`lower`), and a part goes once there is no lower level.
     Returns what the machine goes without from the next time on, or nothing if that is not it. */
 export function shed(early) {
-  const next = (early || !BELOW[from]) && tried === null && PARTS.filter((k) => !without.includes(k)).sort((a, b) => (earned[b] || 0) - (earned[a] || 0))[0]; // what came last did it
+  // If two upgrades share a clock tick, earn() granted them in PARTS order.
+  // Without an upgrade history the original fallback order still applies.
+  const newest = (a, b) => (earned[b] || 0) - (earned[a] || 0) || (earned[a] ? PARTS.indexOf(b) - PARTS.indexOf(a) : 0);
+  const next = (early || !BELOW[from]) && tried === null && PARTS.filter((k) => !without.includes(k)).sort(newest)[0];
   try {
     localStorage.setItem(LOST, Date.now());
     if (next) localStorage.setItem(WITHOUT, JSON.stringify({ ...gave, [next]: Date.now() }));

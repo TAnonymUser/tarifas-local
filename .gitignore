@@ -19,3 +19,11 @@ public/packed
 public/pieces
 public/*/pieces
 __pycache__
+
+# Local Node runtime for the Mac launcher
+.runtime/
+*.log
+.npmrc
+*.pem
+*.key
+*.p12

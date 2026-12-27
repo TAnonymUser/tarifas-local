@@ -35,6 +35,15 @@ function who(hud) {
   return e;
 }
 
+function effects(mix) {
+  const e = el('div', 'who mix-road', '<h3>Ήχοι δρόμου και κινητήρα</h3><div class="chips" role="group" aria-label="Ένταση εφέ"><button>Σίγαση</button><button>Χαμηλά</button><button>Κανονικά</button></div>');
+  const levels = [0, .4, 1], buttons = e.querySelectorAll('button');
+  const tell = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', mix.level === levels[i]));
+  buttons.forEach((b, i) => b.onclick = () => { mix.level = levels[i]; tell(); });
+  tell();
+  return e;
+}
+
 export class Options {
   constructor(hud) {
     this.hud = hud;
@@ -49,7 +58,14 @@ export class Options {
     const full = CAN && { name: 'Πλήρης οθόνη', key: 'U', now: whole, turn: () => (hud.onUse?.('full screen'), void turn()) };
     const tell = () => (graphics.isConnected && hud.graphics.tell(graphics), all.forEach((b) => b.tell()));
     const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell));
-    page.append(graphics, ...all, ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), who(hud));
+    if (street && hud.garage) page.append(leads('Γκαράζ <b>' + hud.garage.label() + '</b>', (b) => hud.garage.show(sheets, b, true)));
+    if (street && hud.driving) {
+      const name = hud.driving.free ? 'Πόλη & κάμερα' : 'Ώρα, καιρός & κάμερα';
+      page.append(leads(name + ' <kbd>V</kbd>', (b) => hud.driving.show(sheets, b)));
+      if (hud.driving.free) page.append(el('p', 'small', 'M για μεταφορά στον χάρτη, R για επαναφορά. Στο Race κράτα Space για νίτρο. Με [ και ] αλλάζεις σχέση στο χειροκίνητο.'));
+      else page.append(el('p', 'small', 'Με πελάτη στο ταξί κράτα <kbd>Space</kbd> και μίλησε στα ελληνικά. Δοκίμασε «Πού πάμε;», «Πού στρίβω;» ή «Πόσο ακόμα;». Τα λόγια του πελάτη εμφανίζονται στα ελληνικά.'));
+    }
+    page.append(graphics, ...(hud.effects ? [effects(hud.effects)] : []), ...all, ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), who(hud));
     if (street) this.road(e, page, street);
     tell();
     const beat = setInterval(tell, BEAT), stop = new AbortController();
@@ -63,7 +79,7 @@ export class Options {
   }
   road(e, page, { can, shop, home }) {
     e.querySelector('.back').lastChild.textContent = 'Πίσω στο ταξί';
-    page.append(keyList());
+    if (!this.hud.driving?.free) page.append(keyList(!!this.hud.garage));
     if (can) {
       const offer = el('div', 'tickets one', ticket(plainOne(can)));
       offer.firstChild.onclick = () => shop(offer.firstChild);
@@ -71,6 +87,6 @@ export class Options {
     }
     const b = el('button', 'home', 'Αρχική σελίδα');
     b.onclick = home;
-    page.append(b, el('p', 'small', 'Η βάρδια σας μένει. Αν αργήσετε, ίσως βρείτε ουρά.'));
+    page.append(b, el('p', 'small', this.hud.driving?.free ? 'Η ελεύθερη οδήγηση δεν αλλάζει την αποθηκευμένη βάρδια.' : 'Η βάρδια σας μένει. Αν αργήσετε, ίσως βρείτε ουρά.'));
   }
 }
