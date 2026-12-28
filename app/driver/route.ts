@@ -1,4 +1,4 @@
-// The Mac launcher binds the server to loopback. Only the game on that origin
+// The local launcher binds the server to loopback. Only the game on that origin
 // may send a short mono PCM utterance to the local decoder.
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
@@ -27,11 +27,13 @@ function decode(pcm: Buffer, signal: AbortSignal) {
   const dir = join(process.cwd(), '.runtime', 'voice');
   // Use the full acoustic context even for short Greek questions. The CPU
   // build keeps the GPU free for the street. No output file flags are set.
-  const args = ['-m', join(dir,'greek-model.bin'), '-l', 'el', '-t', '4',
+  // Pass the model as a relative name so non-ASCII Windows profiles work too.
+  const cli = process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli';
+  const args = ['-m', 'greek-model.bin', '-l', 'el', '-t', '4',
     '--prompt', 'Κούρσα με ταξί. Οδηγός και επιβάτης, στα ελληνικά.',
     '-bs', '3', '-nf', '-np', '-nt', '-of', 'pipe', '-f', '-'];
   return new Promise<string>((resolve,reject) => {
-    const child = execFile(join(dir,'whisper-cli'),args,{signal,timeout:14000,maxBuffer:16384},(err,out) => {
+    const child = execFile(join(dir,cli),args,{cwd:dir,windowsHide:true,signal,timeout:14000,maxBuffer:16384},(err,out) => {
       if (err) reject(err);
       else resolve(out.replace(/\s+/g,' ').trim().slice(0,480));
     });

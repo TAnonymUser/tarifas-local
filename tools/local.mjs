@@ -1,6 +1,7 @@
 // One local game, including both cities. Stop all three processes together.
 import { spawn, execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { doorOf } from '../src/cities/signs.js';
 
@@ -8,9 +9,10 @@ const web = 'http://localhost:5180/';
 const cities = ['athens', 'thessaloniki'];
 const children = new Set();
 const open = () => {
-  if (process.platform === 'darwin' && !process.argv.includes('--no-open')) {
-    execFile('/usr/bin/open', [web], (error) => { if (error) console.log('Ανοίξτε το', web); });
-  }
+  if (process.argv.includes('--no-open')) return;
+  const opener = process.platform === 'win32' ? join(process.env.SystemRoot, 'explorer.exe')
+    : process.platform === 'darwin' ? '/usr/bin/open' : null;
+  if (opener) execFile(opener, [web], (error) => { if (error) console.log('Άνοιξε το', web); });
 };
 let stopping = false;
 function stop(code) {
@@ -58,8 +60,9 @@ async function start() {
   if (!existsSync('.next/BUILD_ID') || !existsSync('node_modules/next/dist/bin/next')) {
     throw new Error('Λείπει η τοπική έκδοση. Με Node 24 εκτέλεσε npm ci και npm run build:local στον φάκελο του παιχνιδιού.');
   }
-  if (!['whisper-cli', 'greek-model.bin'].every(name => existsSync('.runtime/voice/' + name))) {
-    console.log('Προαιρετική ομιλία στο Mac — για εγκατάσταση εκτέλεσε npm run setup:voice.');
+  const win = process.platform === 'win32';
+  if (![win ? 'whisper-cli.exe' : 'whisper-cli', 'greek-model.bin'].every(name => existsSync('.runtime/voice/' + name))) {
+    console.log('Για προαιρετική ομιλία οδηγού εκτέλεσε', win ? 'npm.cmd run setup:voice' : 'npm run setup:voice');
   }
   console.log('Ταρίφας — Φορτώνουν η Αθήνα και η Θεσσαλονίκη…');
   for (const id of cities) run(['--import', 'tsx', 'server/index.ts'], { CITY_ID: id, CITY_PORT: String(doorOf(id).port) });

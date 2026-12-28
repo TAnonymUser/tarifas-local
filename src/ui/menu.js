@@ -93,7 +93,7 @@ export class Menu {
         <div class="begin"><div class="road">${this.trip ? '<span class="via"></span>' : hud.follows ? TOW : ''}${CAB}</div><button class="start"></button>${was ? '<button class="other" disabled></button>' : ''}${signs()}</div>
         <button class="dumb" hidden>Οδηγήστε χωρίς κουβέντα</button>
         <p class="need" role="status"></p>
-        <p class="nokeys">${hud.garage ? 'Η αναγνώριση ελληνικής ομιλίας γίνεται στο Mac σου.' : 'Η κουβέντα είναι κλειστή προς το παρόν. Μπορείτε όμως να οδηγήσετε.'}</p>
+        <p class="nokeys">${hud.garage ? 'Η αναγνώριση ελληνικής ομιλίας γίνεται στον υπολογιστή σου.' : 'Η κουβέντα είναι κλειστή προς το παρόν. Μπορείτε όμως να οδηγήσετε.'}</p>
         <section class="offer"><div class="tickets two">${BLANK}${BLANK}</div></section>
         <nav class="more"><a href="/odigos" data-page="how">Πώς παίζεται</a>${last ? '<a href="/nea" data-page="news">Τα νέα</a>' : ''}<button data-page="code">Έχω κωδικό</button><button data-page="options">Ρυθμίσεις</button></nav>
         <p class="foot"><a class="friends" href="/filoi" target="_blank">Φέρτε φίλους</a> <a class="insta" href="${PAGE}" target="_blank" rel="me noopener">Instagram</a> <a href="https://x.com/${TWITTER}" target="_blank" rel="me noopener">Twitter</a> <a href="/diafimistite" target="_blank">Διαφημιστείτε</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a> <a href="/oroi" target="_blank">Όροι</a> <a href="mailto:${MAIL}">${MAIL}</a></p></div>
