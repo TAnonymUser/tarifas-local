@@ -7,4 +7,4 @@ if ! command -v node > /dev/null || [[ "$(node -p 'process.versions.node.split("
   echo 'Χρειάζεται Node.js 24. Δες τις οδηγίες εγκατάστασης στο README.md.'
   exit 1
 fi
-exec node tools/local.mjs "$@"
+exec node tools/local.mjs --setup "$@"

@@ -9,7 +9,7 @@ if errorlevel 1 (
   popd
   exit /b 1
 )
-node tools\local.mjs
+node tools\local.mjs --setup
 set "status=%errorlevel%"
 if not "%status%"=="0" pause
 popd

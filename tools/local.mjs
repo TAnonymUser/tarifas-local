@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { doorOf } from '../src/cities/signs.js';
+import { prepareLocal } from './setup-local.mjs';
 
 const web = 'http://localhost:5180/';
 const cities = ['athens', 'thessaloniki'];
@@ -57,6 +58,7 @@ async function start() {
     open();
     return;
   }
+  if (process.argv.includes('--setup')) prepareLocal();
   if (!existsSync('.next/BUILD_ID') || !existsSync('node_modules/next/dist/bin/next')) {
     throw new Error('Λείπει η τοπική έκδοση. Με Node 24 εκτέλεσε npm ci και npm run build:local στον φάκελο του παιχνιδιού.');
   }
