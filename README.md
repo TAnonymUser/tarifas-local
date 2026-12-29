@@ -1,14 +1,37 @@
+<p align="center">
+  <a href="https://github.com/TAnonymUser/tarifas-local/archive/refs/tags/v1.0.0.zip"><strong>Κατέβασε το παιχνίδι · ZIP</strong></a> ·
+  <a href="#windows">Windows</a> ·
+  <a href="#macos">macOS</a> ·
+  <a href="https://github.com/TAnonymUser/tarifas-local/releases/tag/v1.0.0">Έκδοση 1.0.0</a> ·
+  <a href="CHANGELOG.md">Ιστορικό αλλαγών</a>
+</p>
+
 <h1 align="center">
-  <img src="docs/tarifas-local.svg" width="100%" alt="Ταρίφας · Local — Αθήνα και Θεσσαλονίκη">
+  <a href="https://github.com/TAnonymUser/tarifas-local/releases/download/v1.0.0/Tarifas-Share.mp4"><img src="docs/screenshots/video.jpg" width="100%" alt="Ταρίφας Local · Αθήνα και Θεσσαλονίκη — Κατέβασε το βίντεο με το κίτρινο ταξί στη βρεγμένη παραλιακή του Φαλήρου"></a>
 </h1>
 
 <p align="center">
-  <strong>«Πού πάμε;»</strong> Βάρδια στην Αθήνα ή νυχτερινή βόλτα στη Θεσσαλονίκη;
+  <a href="https://github.com/TAnonymUser/tarifas-local/releases/download/v1.0.0/Tarifas-Share.mp4"><strong>▶ Βίντεο παιχνιδιού · 1:18 · MP4 720p</strong></a> ·
+  <a href="https://github.com/TAnonymUser/tarifas-local/releases/download/v1.0.0/Tarifas-Local.mp4">Λήψη Full HD</a>
 </p>
 
+**«Πού πάμε;»** Μίλα στον πελάτη στα ελληνικά και βρες τον δρόμο από τις πινακίδες. Αν προτιμάς την ελεύθερη οδήγηση, πείραξε το ταξί στο γκαράζ και μέτρησε το 0–100. Παίζεις στον browser σου, **χωρίς κλειδί API**.
+
+Ο **Ταρίφας · Local** είναι ανεπίσημη έκδοση του [Ταρίφα](https://github.com/christosporios/tarifas) του [Christos Porios](https://github.com/christosporios) και των συντελεστών του. Οι δύο πόλεις και η βάση του παιχνιδιού τρέχουν στον υπολογιστή σου.
+
+<details>
+<summary>Τι θα δεις στο βίντεο</summary>
+
+| Χρόνος | Σκηνή |
+| --- | --- |
+| 00:09 | Ο οδηγός ρωτά «Πού πάμε;» και ο πελάτης ζητά να πάει στο Φιξ. Στη δοκιμή χρησιμοποιήθηκε συνθετική φωνή για την ερώτηση του οδηγού. |
+| 00:19 | Περνά ασθενοφόρο με σειρήνα. Οι οδηγοί κάνουν χώρο. |
+| 00:28 | Από το Sport στο Race και βόλτα στη Θεσσαλονίκη με νίτρο. |
+| 00:44 | Αλλαγή ώρας, καταιγίδα, ήχος μέσα στην καμπίνα, ομίχλη και χιόνι. |
+
+</details>
+
 <p align="center">
-  <a href="#windows"><strong>Windows</strong></a> ·
-  <a href="#macos"><strong>macOS</strong></a> ·
   <a href="#εκκίνηση">Εκκίνηση</a> ·
   <a href="#φωνή-οδηγού">Φωνή οδηγού</a> ·
   <a href="#γκαράζ">Γκαράζ</a> ·
@@ -16,58 +39,49 @@
   <a href="#αν-κάτι-δεν-λειτουργεί">Βοήθεια</a>
 </p>
 
-<p align="center">
-  <a href="docs/screenshots/faliro.png"><img src="docs/screenshots/faliro.png" width="49.5%" alt="Αθήνα — κίτρινο ταξί στη βρεγμένη παραλιακή του Φαλήρου"></a>
-  <a href="docs/screenshots/thessaloniki.png"><img src="docs/screenshots/thessaloniki.png" width="48.5%" alt="Θεσσαλονίκη — νυχτερινή διαδρομή με θέα τον Λευκό Πύργο"></a>
-</p>
-
-Μίλα στον πελάτη στα ελληνικά και βρες τον δρόμο από τις πινακίδες. Αν προτιμάς την ελεύθερη οδήγηση, πείραξε το ταξί στο γκαράζ και μέτρησε το 0–100. Παίζεις στον browser σου, **χωρίς κλειδί API**.
-
-Ο **Ταρίφας · Local** είναι ανεπίσημη έκδοση του [Ταρίφα](https://github.com/christosporios/tarifas) του [Christos Porios](https://github.com/christosporios) και των συντελεστών του. Οι δύο πόλεις και η βάση του παιχνιδιού τρέχουν στον υπολογιστή σου.
-
 ## Εγκατάσταση
 
-Χρειάζεσαι **Node.js 24.x**, Git και browser με **WebGL 2**. Οι χάρτες, τα μοντέλα και οι φωνές των πελατών περιλαμβάνονται στη λήψη. Το [μικρόφωνο](#φωνή-οδηγού) είναι προαιρετικό.
-
-Έχεις ήδη το παιχνίδι; Πήγαινε στην [εκκίνηση](#εκκίνηση) ή στην [ενημέρωση](#ενημέρωση).
+Χρειάζεσαι **Node.js 24.x με npm**, browser με **WebGL 2** και σύνδεση στο διαδίκτυο για την πρώτη εγκατάσταση. Το [ZIP της έκδοσης 1.0.0](https://github.com/TAnonymUser/tarifas-local/archive/refs/tags/v1.0.0.zip) περιλαμβάνει τους χάρτες, τα μοντέλα και τις φωνές των πελατών. Το [μικρόφωνο](#φωνή-οδηγού) είναι προαιρετικό.
 
 ### Windows
 
-1. Σε **Windows 10 ή 11 x64**, εγκατέστησε το [Git for Windows](https://git-scm.com/download/win) και το [Node.js 24](https://nodejs.org/dist/latest-v24.x/). Διάλεξε το αρχείο που τελειώνει σε `-x64.msi` και άφησε ενεργά το npm και την προσθήκη στο PATH.
-2. Άνοιξε **νέο PowerShell**. Το `node -v` πρέπει να ξεκινά με `v24.` και τα `git --version` και `npm.cmd -v` να εμφανίζουν έκδοση.
-3. Τρέξε τις εντολές με τη σειρά. Περίμενε να ολοκληρωθεί κάθε βήμα πριν προχωρήσεις στο επόμενο.
-
-```powershell
-Set-Location $HOME
-git clone --depth 1 https://github.com/TAnonymUser/tarifas-local.git
-Set-Location .\tarifas-local
-npm.cmd ci
-npm.cmd run build:local
-npm.cmd run local
-```
-
-[Συνέχεια στην εκκίνηση →](#εκκίνηση)
+1. Σε **Windows 10 ή 11 x64**, εγκατέστησε το [Node.js 24](https://nodejs.org/dist/latest-v24.x/) από το αρχείο που τελειώνει σε `-x64.msi`. Κράτησε ενεργά το npm και την προσθήκη στο PATH.
+2. [Κατέβασε το παιχνίδι](https://github.com/TAnonymUser/tarifas-local/archive/refs/tags/v1.0.0.zip). Με δεξί κλικ στο ZIP διάλεξε **Εξαγωγή όλων**.
+3. Άνοιξε τον φάκελο που περιέχει το `package.json` και κάνε διπλό κλικ στο **Tarifas.cmd**. Περίμενε να ανοίξει ο browser.
 
 ### macOS
 
-1. Εγκατέστησε το [Node.js 24](https://nodejs.org/dist/latest-v24.x/) από το αρχείο `.pkg`. Άνοιξε το **Terminal** και τρέξε `git --version`. Αν το macOS ζητήσει τα εργαλεία γραμμής εντολών, ολοκλήρωσε την εγκατάστασή τους.
-2. Έλεγξε ότι το `node -v` ξεκινά με `v24.` και το `npm -v` εμφανίζει έκδοση.
-3. Εκτέλεσε τις παρακάτω εντολές μία μία.
+1. Εγκατέστησε το [Node.js 24](https://nodejs.org/dist/latest-v24.x/) από το αρχείο `.pkg`.
+2. [Κατέβασε το παιχνίδι](https://github.com/TAnonymUser/tarifas-local/archive/refs/tags/v1.0.0.zip). Αν βλέπεις ακόμη το ZIP, κάνε διπλό κλικ για αποσυμπίεση.
+3. Στον φάκελο του παιχνιδιού κάνε διπλό κλικ στο **Tarifas.command**. Περίμενε να ανοίξει ο browser.
+
+Την πρώτη φορά ο εκκινητής εγκαθιστά τα πακέτα με `npm ci` και ετοιμάζει τις δύο πόλεις με `npm run build:local`. Το παράθυρο πρέπει να μείνει ανοιχτό. Αν προτιμάς το τερματικό, τρέξε `node tools/local.mjs --setup` μέσα στον αποσυμπιεσμένο φάκελο.
+
+> Η εγκατάσταση και η εκκίνηση έχουν δοκιμαστεί σε Mac με Apple Silicon. Για Windows x64 έχουν ελεγχθεί τα πακέτα και η προετοιμασία των αρχείων φωνής. Εκκρεμεί δοκιμή του παιχνιδιού σε υπολογιστή Windows.
+
+<details>
+<summary>Εναλλακτική εγκατάσταση με Git για ανάπτυξη και ενημερώσεις</summary>
+
+Με εγκατεστημένο το [Git](https://git-scm.com/downloads) και το Node.js 24, άνοιξε PowerShell ή Terminal και τρέξε τις παρακάτω εντολές σε φάκελο όπου θέλεις να κρατήσεις το παιχνίδι.
 
 ```sh
-cd "$HOME"
 git clone --depth 1 https://github.com/TAnonymUser/tarifas-local.git
 cd tarifas-local
-npm ci
-npm run build:local
-npm run local
+node tools/local.mjs --setup
 ```
 
-> Η πλήρης εκκίνηση έχει δοκιμαστεί σε Mac με Apple Silicon. Για Windows x64 έχουν ελεγχθεί τα πακέτα και η προετοιμασία των αρχείων φωνής. Εκκρεμεί δοκιμή του παιχνιδιού σε υπολογιστή Windows.
+Για επόμενες εκδόσεις δες την [ενημέρωση](#ενημέρωση).
+
+</details>
 
 ## Εκκίνηση
 
 Μόλις ετοιμαστούν και οι δύο πόλεις, ανοίγει ο browser. Αν δεν ανοίξει, πήγαινε στο **[localhost:5180](http://localhost:5180/)** με Chrome ή Edge. Άφησε το παράθυρο εντολών ανοιχτό όσο παίζεις.
+
+<p align="center">
+  <a href="docs/screenshots/faliro.png"><img src="docs/screenshots/faliro.png" width="49.5%" alt="Αθήνα — κίτρινο ταξί στη βρεγμένη παραλιακή του Φαλήρου"></a>
+  <a href="docs/screenshots/thessaloniki.png"><img src="docs/screenshots/thessaloniki.png" width="48.5%" alt="Θεσσαλονίκη — νυχτερινή διαδρομή με θέα τον Λευκό Πύργο"></a>
+</p>
 
 | Αθήνα | Θεσσαλονίκη |
 | :---: | :---: |
@@ -77,22 +91,20 @@ npm run local
 Οι σύνδεσμοι λειτουργούν μόνο στον υπολογιστή όπου τρέχει το παιχνίδι. Στην αρχική οθόνη διάλεξε **Αθήνα** ή **Θεσσαλονίκη** από την μπλε μπάρα πάνω από τη **Βάρδια**. Η αλλαγή πόλης διατηρεί τον τρόπο παιχνιδιού.
 
 - **Για να σταματήσεις**, πάτησε <kbd>Ctrl</kbd> + <kbd>C</kbd> στο παράθυρο εντολών. Κλείνουν μαζί η εφαρμογή και οι δύο πόλεις.
-- **Την επόμενη φορά**, άνοιξε τον φάκελο `tarifas-local` στον υπολογιστή σου. Κάνε διπλό κλικ στο [Tarifas.cmd](Tarifas.cmd) για Windows ή στο [Tarifas.command](Tarifas.command) για Mac.
+- **Την επόμενη φορά**, άνοιξε ξανά τον φάκελο του παιχνιδιού. Κάνε διπλό κλικ στο [Tarifas.cmd](Tarifas.cmd) για Windows ή στο [Tarifas.command](Tarifas.command) για Mac.
 
 <details>
-<summary>Εκκίνηση από τη γραμμή εντολών</summary>
+<summary>Εκκίνηση από τη γραμμή εντολών μέσα στον φάκελο του παιχνιδιού</summary>
 
 **Windows · PowerShell**
 
 ```powershell
-Set-Location "$HOME\tarifas-local"
 npm.cmd run local
 ```
 
 **macOS · Terminal**
 
 ```sh
-cd "$HOME/tarifas-local"
 npm run local
 ```
 
@@ -100,15 +112,16 @@ npm run local
 
 ### Ενημέρωση
 
+**Με ZIP** κατέβασε την [τελευταία έκδοση](https://github.com/TAnonymUser/tarifas-local/releases/latest) και αποσυμπίεσέ τη σε νέο φάκελο. Κράτησε το προηγούμενο αντίγραφο με τα τοπικά του δεδομένα. Κάθε εγκατάσταση έχει τη δική της βάση.
+
 <details>
 <summary>Έχω ήδη εγκαταστήσει το παιχνίδι με Git. Πώς παίρνω τις αλλαγές;</summary>
 
-Σταμάτησε το παιχνίδι. Αν το έχεις σε διαφορετικό φάκελο, άλλαξε την πρώτη γραμμή ώστε να δείχνει στον δικό σου.
+Σταμάτησε το παιχνίδι. Άνοιξε το τερματικό στον φάκελο που περιέχει το `package.json`.
 
 **Windows · PowerShell**
 
 ```powershell
-Set-Location "$HOME\tarifas-local"
 git pull --ff-only
 npm.cmd ci
 npm.cmd run build:local
@@ -118,7 +131,6 @@ npm.cmd run local
 **macOS · Terminal**
 
 ```sh
-cd "$HOME/tarifas-local"
 git pull --ff-only
 npm ci
 npm run build:local
@@ -148,10 +160,9 @@ npm run local
 
 ### Μικρόφωνο στα Windows
 
-Άνοιξε το PowerShell. Ο εγκαταστάτης κατεβάζει το [έτοιμο πακέτο για Windows x64](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.7.6).
+Άνοιξε το PowerShell στον φάκελο του παιχνιδιού. Ο εγκαταστάτης κατεβάζει το [έτοιμο πακέτο για Windows x64](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.7.6).
 
 ```powershell
-Set-Location "$HOME\tarifas-local"
 npm.cmd run setup:voice
 npm.cmd run local
 ```
@@ -168,10 +179,9 @@ npm.cmd run local
 
 ### Μικρόφωνο στο macOS
 
-Χρειάζεσαι **Xcode Command Line Tools** και **CMake**. Αν λείπουν, τρέξε `xcode-select --install` και εγκατέστησε το [CMake](https://cmake.org/download/) (με Homebrew, `brew install cmake`).
+Άνοιξε το Terminal στον φάκελο του παιχνιδιού. Χρειάζεσαι **Xcode Command Line Tools** και **CMake**. Αν λείπουν, τρέξε `xcode-select --install` και εγκατέστησε το [CMake](https://cmake.org/download/) (με Homebrew, `brew install cmake`).
 
 ```sh
-cd "$HOME/tarifas-local"
 npm run setup:voice
 npm run local
 ```
@@ -240,7 +250,7 @@ npm run local
 <details>
 <summary><strong>Το PowerShell μπλοκάρει το npm.ps1 ή δεν βρίσκει το Git ή το Node</strong></summary>
 
-Χρησιμοποίησε `npm.cmd` όπως στις οδηγίες για [Windows](#windows). Δεν χρειάζεται να αλλάξεις την πολιτική εκτέλεσης. Αν λείπει εντολή, κλείσε και άνοιξε ξανά το PowerShell μετά την εγκατάσταση και έλεγξε τα `git --version` και `node -v`.
+Χρησιμοποίησε `npm.cmd` όπως στις οδηγίες για [Windows](#windows). Δεν χρειάζεται να αλλάξεις την πολιτική εκτέλεσης. Αν λείπει εντολή, κλείσε και άνοιξε ξανά το PowerShell μετά την εγκατάσταση και έλεγξε τα `node -v` και `npm.cmd -v`. Το Git χρειάζεται μόνο για εγκατάσταση με Git.
 
 </details>
 
