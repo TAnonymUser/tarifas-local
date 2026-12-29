@@ -37,8 +37,9 @@ export function setup({ engine, aero, grip, brakes }, control = {}, race = false
 export const thrust = (kit, v, limit) => v > Math.min(kit.race ? 86 : 55, limit + kit.limit) ? 0 : Math.min(kit.low, kit.power / (v + 3));
 
 // Full throttle, level road. Use the same drag, rolling resistance and rev limiter as Car.step.
-export function estimate(kit, tune) {
-  const acceleration = (v) => tune.pull * thrust(kit, v, tune.most) - kit.drag * tune.drag * v * v - .14;
+export function estimate(kit, tune, damage) {
+  const pull = tune.pull * (damage?.power ?? 1);
+  const acceleration = (v) => pull * thrust(kit, v, tune.most) - kit.drag * tune.drag * v * v - .14;
   let lo = 0, hi = kit.race ? 87 : 56;
   for (let i = 0; i < 20; i++) {
     const mid = (lo + hi) / 2;
@@ -46,15 +47,15 @@ export function estimate(kit, tune) {
     else hi = mid;
   }
   let steps = 0, load = 0;
-  const mu = tyreGrip(kit, 0, false);
+  const mu = tyreGrip(kit, 0, false) * (damage?.grip ?? 1);
   for (let v = 0; v < 100 / 3.6 && steps < 6000; steps++) {
-    const capacity = traction(kit, mu, load), push = tune.pull * thrust(kit, v, tune.most);
+    const capacity = traction(kit, mu, load), push = pull * thrust(kit, v, tune.most);
     const spin = kit.aids ? Math.max(0, Math.min(1, push / capacity - 1)) : 0;
     const a = Math.min(push, capacity) * (1 - .23 * spin) - kit.drag * tune.drag * v * v - .14;
     load += (a - load) * 9 / 120;
     v += a / 120;
   }
-  return { kmh: Math.round(lo * 3.6), seconds: steps / 120 };
+  return { kmh: Math.round(lo * 3.6), seconds: steps < 6000 ? steps / 120 : Infinity };
 }
 
 // Additional controls live in a separate record so existing four-slider builds survive upgrades.

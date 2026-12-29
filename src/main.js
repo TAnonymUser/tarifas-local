@@ -1027,6 +1027,7 @@ function tick(dt, now, real = dt) {
   car.snow = weather.snow && !car.roofed;
   if (playing) tyres?.roads(car);
   car.update(dt, input, weather.wet, [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid, ...street.onward.solid]);
+  if (playing && !going) car.damage?.update(dt, car.hits, car.h);
   if (playing) for (const h of car.hits) sound.crash(h.force), pad.shake(h.force / 9), record.hit(h, car, input), h.by && licence.ran(h);
   if (car.kerb) sound.kerb(car.kerb), pad.shake(car.kerb * 0.3, 70), (car.kerb = 0);
   if (car.bump) {

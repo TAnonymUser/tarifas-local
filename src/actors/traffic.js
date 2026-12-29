@@ -11,6 +11,7 @@ import { delay, easing, heard, settle, turn, where } from './track.js';
 import { CAB, POLICE as FORCED, PRIVATE, mount, plate } from './plates.js';
 import { TAXI, paintOf } from './vehicles.js';
 import { PAINT } from '../cab/tuning.js';
+import { dentState } from './dents.js';
 import { PLATES } from '../level.js';
 
 const _m = new THREE.Matrix4(), _t = new THREE.Matrix4(), _s = new THREE.Matrix4(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _r = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -262,7 +263,8 @@ export class Traffic extends Flow {
       if (c.look === AMBULANCE) this.hazards.rescue(_m, this.time);
       const own = c.look === AMBULANCE ? 32 * 126 : c.look === POLICE ? 1 + 32 * FORCE : (c.taxi ? 1 : 0) + (c.licence ? (c.ghost ? 8 : 0) + (c.busy ? 16 : 0) + 32 * c.licence : 0);
       const { steer, dip, roll } = c === self ? { ...STIFF, steer: c.steer } : d < SPRUNG ? sway(c, dt) : ((c.body = undefined), STIFF), [lights, brake] = pack(c.lights, c.brake, steer, dip, roll);
-      p.state.array.set([lights, brake, wheels(c, dt), own + (on ? (c.blink === BOTH ? 6 : c.blink < 0 ? 2 : c.blink > 0 ? 4 : 0) : 0)], i * 4);
+      const flags = own + (on ? (c.blink === BOTH ? 6 : c.blink < 0 ? 2 : c.blink > 0 ? 4 : 0) : 0);
+      p.state.array.set([lights, brake, wheels(c, dt), c === self ? dentState(flags, eye.damage) : flags], i * 4);
       if (p.more) {
         const style = STYLE[c.kind] || 0;
         p.more.array.set([style, says(style, c.look), c.kind === TROLLEY ? this.reachUp(c) : 0], i * 3);

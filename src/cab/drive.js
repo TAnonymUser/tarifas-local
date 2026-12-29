@@ -121,12 +121,14 @@ export class Car {
 
   step(dt, input, wet, movers) {
     const c = Math.cos(this.h), s = Math.sin(this.h);
-    const T = this.tune, kit = this.kit, mu = tyreGrip(kit, wet, this.tyres) * (this.snow ? .59 : 1);
-    const bite = (this.brakes ? PARTS.brakes : T.brake) * kit.brake;
+    const T = this.tune, kit = this.kit, damage = this.damage;
+    const mu = tyreGrip(kit, wet, this.tyres) * (this.snow ? .59 : 1) * (damage?.grip ?? 1);
+    const bite = (this.brakes ? PARTS.brakes : T.brake) * kit.brake * (damage?.brake ?? 1);
     const speed = Math.abs(this.v);
 
     // steering eases in, and full lock shrinks with speed
-    const lock = lockAt(speed), want = input.steer * lock;
+    const pull = (damage?.pull ?? 0) * Math.min(1, speed / 12);
+    const lock = lockAt(speed), want = clamp(input.steer + pull, -1, 1) * lock;
     // At motorway speed the available lock is tiny. A short key tap should
     // correct the lane without reaching full lock in a single frame.
     const returning = Math.abs(want) < Math.abs(this.steer) || want * this.steer < 0;
@@ -152,7 +154,7 @@ export class Car {
       if (this.v < -0.4) a += 7;
       else if (engaged) {
         const ratio = kit.box ? clamp((kmh / TOP[this.gear - 1] + .1) * 2.8, .26, 1) : 1;
-        const push = input.gas * T.pull * thrust(kit, speed, T.most) * ratio + (this.boost ? 4.8 : 0);
+        const push = (input.gas * T.pull * thrust(kit, speed, T.most) * ratio + (this.boost ? 4.8 : 0)) * (damage?.power ?? 1);
         const capacity = traction(kit, mu, this.accel);
         spin = clamp(push / capacity - 1, 0, 1);
         this.tcs = !kit.aids && spin > .02;
@@ -249,7 +251,7 @@ export class Car {
     const c = Math.cos(this.h), s = Math.sin(this.h), v = force * 0.55;
     this.v += (x * c + z * s) * v;
     this.side += (z * c - x * s) * v * 0.4;
-    this.blow = { force, own: 0, kind: 'car' };
+    this.blow = { force, own: 0, kind: 'car', from: [-x, -z] };
   }
 
   collide(movers) {

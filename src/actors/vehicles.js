@@ -19,6 +19,7 @@ import { BUS, COACH, LORRY, MOTO, POLICE, REFUSE, TROLLEY, VAN } from '../game/f
 import { AMBER, dress, rail } from './coat.js';
 import { heavyMaterial, SHAPES as HEAVY } from './heavy.js';
 import { TURNS } from './sway.js';
+import { DENTS } from './dents.js';
 
 const DARK = [0.012, 0.013, 0.015];
 // what a surface is: 0 plain, 3 taxi sign, 4 cabin, 5 lower body, 6 mirror housing
@@ -253,8 +254,8 @@ export class Vehicles {
         .replace('#include <common>', `#include <common>
           attribute vec3 surf; attribute vec3 hub; attribute vec2 lines; attribute vec3 iPaint; attribute vec4 iState;
           varying vec3 vSurf; varying vec4 vState; varying vec3 vPaint; varying vec3 vLoc; varying vec3 vNor; varying ${NO.type} vLin;`)
-        .replace('#include <beginnormal_vertex>', TURNS.normal)
-        .replace('#include <begin_vertex>', `vec3 transformed = position;
+        .replace('#include <beginnormal_vertex>', TURNS.normal + DENTS)
+        .replace('#include <begin_vertex>', `vec3 transformed = position + dentOffset;
           ${TURNS.wheels}
           if (abs(surf.z - 3.) < .5) {
             // hidden on private cars, and larger where a player drives
@@ -263,7 +264,8 @@ export class Vehicles {
             transformed = mix(vec3(-.1, .9, 0.), transformed, step(.5, mod(iState.w, 2.)));
           }
           ${TURNS.body}
-          vSurf = surf; vState = ${TURNS.state}; ${NO.take} vLoc = position; vNor = normal; vLin = ${NO.give};`);
+          vSurf = surf; vState = ${TURNS.state}; ${NO.take} vLoc = position; vNor = normal; vLin = ${NO.give};
+          if (iState.w < 0.) vState.w = mod(-iState.w, 8.);`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
           uniform float uNight, uWet; uniform sampler2D tNoise, tSign;

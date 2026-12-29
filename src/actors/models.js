@@ -6,6 +6,7 @@ import { AMBER } from './coat.js';
 import { KIND, MAKES_GLSL, PLAIN, file, painter } from './makes.js';
 import { PLATE_GLSL, UNMOUNT } from './plates.js';
 import { TURNS } from './sway.js';
+import { DENTS } from './dents.js';
 import { file as address, load, whole } from '../files.js';
 
 /** The same shape for one more mesh, with nothing in memory twice: only what is told about its instances is its own. */
@@ -100,8 +101,8 @@ export function coat(mats, sign, SIGNS) {
       .replace('#include <common>', `#include <common>
         attribute vec3 surf; attribute vec3 hub; attribute vec2 lines; attribute vec3 iPaint; attribute vec4 iState;
         varying vec3 vSurf; varying vec4 vState; varying vec3 vPaint; varying vec3 vLoc; varying vec3 vNor; varying vec3 vLin;`)
-      .replace('#include <beginnormal_vertex>', TURNS.normal)
-      .replace('#include <begin_vertex>', `vec3 transformed = position;
+      .replace('#include <beginnormal_vertex>', TURNS.normal + DENTS)
+      .replace('#include <begin_vertex>', `vec3 transformed = position + dentOffset;
         ${TURNS.wheels}
         if (abs(surf.z - ${KIND.sign}.) < .5) {
           vec3 foot = vec3(-.1, lines.x - .065, 0.);
@@ -110,7 +111,8 @@ export function coat(mats, sign, SIGNS) {
           transformed = mix(vec3(-.1, .9, 0.), transformed, step(.5, mod(iState.w, 2.)));
         }
         ${TURNS.body}
-        vSurf = surf; vState = ${TURNS.state}; ${UNMOUNT} vLoc = position; vNor = normal; vLin = vec3(lines, plateNo);`);
+        vSurf = surf; vState = ${TURNS.state}; ${UNMOUNT} vLoc = position; vNor = normal; vLin = vec3(lines, plateNo);
+        if (iState.w < 0.) vState.w = mod(-iState.w, 8.);`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform float uNight, uWet; uniform sampler2D tNoise, tSign;

@@ -36,7 +36,11 @@ export class Driving {
       <div class="drive-readout"><b>0</b><span>km/h</span><strong>1</strong></div>
       <div class="drive-band"><i></i></div>
       <div class="drive-small"><span></span><em></em></div>
-      <div class="drive-nitro"><div class="drive-band"><i></i></div>SPACE · N₂O</div>`);
+      <div class="drive-nitro"><div class="drive-band"><i></i></div>SPACE · N₂O</div>
+      <div class="drive-damage" hidden></div>`);
+    this.damage = panel.querySelector('.drive-damage');
+    this.worst = 0;
+    game.car.damage.addEventListener('change', () => this.showDamage());
     this.speed = panel.querySelector('b');
     this.gear = panel.querySelector('strong');
     this.rev = panel.querySelector('i');
@@ -147,6 +151,19 @@ export class Driving {
       } else e.querySelector('.response').textContent = traffic.usual ? 'Δεν υπάρχει χώρος για νέο συμβάν εδώ. Δοκίμασε λίγο παρακάτω.' : 'Επίλεξε πρώτα κυκλοφορία πάνω από το μηδέν.';
     });
     e.querySelector('.done').onclick = () => sheets.back();
+  }
+
+  // A workshop repair happens inside a menu, possibly between animation frames.
+  showDamage() {
+    const { car, map, hud } = this.game;
+    const worst = Math.round(car.damage.worst * 100);
+    if (this.worst === worst) return;
+    if (!hud.card && !map.open && worst > this.worst && (!this.worst || this.worst < 50 && worst >= 50)) {
+      hud.toast('Ζημιά στο ταξί · Μενού → Γκαράζ → Συνεργείο', 3);
+    }
+    this.worst = worst;
+    this.damage.hidden = !worst;
+    this.damage.textContent = worst ? 'Μέγιστη ζημιά · ' + worst + '%' : '';
   }
 
   update(dt) {
