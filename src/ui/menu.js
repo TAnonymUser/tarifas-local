@@ -108,18 +108,39 @@ export class Menu {
       const modes = el('nav', 'drive-modes', free
         ? '<a>Βάρδια</a><strong>Ελεύθερη οδήγηση</strong>'
         : '<strong>Βάρδια</strong><a>Ελεύθερη οδήγηση</a>');
+      modes.setAttribute('aria-label', 'Τρόπος παιχνιδιού');
       modes.querySelector('a').href = url.href;
       this.at('.to-garage').before(modes);
       if (free) {
         this.at('.lead').textContent = 'Βόλτα χωρίς πελάτες ' + (CITY.id === 'athens' ? 'στην ' : 'στη ') + SIGNS[CITY.id].is + '. Ρύθμισε την πόλη με Esc και δοκίμασε το Race στο γκαράζ.';
-        for (const a of this.links) {
-          const to = new URL(a.href);
-          to.searchParams.set('free', '1');
-          a.href = to.href;
+      }
+      // The road signs depend on the 3D camera. Keep a second, fixed switch
+      // on the poster, using the same cities and routes even while loading.
+      if (this.links.length) {
+        const towns = el('nav', 'drive-cities', '');
+        towns.setAttribute('aria-label', 'Επιλογή πόλης');
+        for (const [id, city] of Object.entries(SIGNS)) {
+          if (id === CITY.id) {
+            const here = el('strong', '', esc(city.is));
+            here.setAttribute('aria-current', 'page');
+            towns.append(here);
+            continue;
+          }
+          const sign = this.links.find(a => a.dataset.city === id);
+          if (!sign) continue;
+          const to = new URL(sign.href);
+          if (free) to.searchParams.set('free', '1');
+          if (url.searchParams.has('q')) to.searchParams.set('q', url.searchParams.get('q'));
+          sign.href = to.href;
+          const link = el('a', '', esc(city.is));
+          link.href = sign.href;
+          link.dataset.city = id;
+          towns.append(link);
         }
+        modes.before(towns);
       }
     }
-    this.links.forEach((a) => (a.onclick = (e) => {
+    m.querySelectorAll('a[data-city]').forEach((a) => (a.onclick = (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       depart(CITY.id, a.dataset.city);
       a.classList.add('past'); // one drives under it, until the other page is there

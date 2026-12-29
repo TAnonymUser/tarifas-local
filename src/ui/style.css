@@ -1001,6 +1001,14 @@ body:not(.padded) .for-pad, .padded :is(.for-keys, .for-touch) { display: none !
 .drive-modes a { color: inherit; }
 .drive-modes a:hover { background: #fff5; }
 .drive-modes strong { background: var(--ink); color: var(--cab); }
+.drive-cities { display: flex; max-width: 370px; margin: 14px 0 8px; padding: 3px; border: 2px solid #fff; outline: 2px solid #123b80; border-radius: 4px; background: #123b80; color: #fff; font-size: 16px; }
+.drive-cities :is(a, strong) { flex: 1 1 auto; padding: 9px 5px; text-align: center; font-weight: 800; text-decoration: none; }
+.drive-cities strong { background: #ffd21f; color: #0c2857; border-radius: 2px; }
+.drive-cities a { color: white; }
+.drive-cities a::after { content: ' ↗'; color: #ffd21f; }
+.drive-cities a:hover { background: #ffffff24; }
+.menu .drive-cities a:focus-visible { outline-offset: -2px; }
+.drive-cities + .drive-modes { margin-top: 9px; }
 .menu .drive-modes + .to-garage { margin-top: 0; }
 .free-drive :is(.stats, .talkbar, .menu .pass, .menu .offer, .menu .nokeys, .menu .chrome, .menu .others, .menu .fresh, .menu [data-page="code"]) { display: none !important; }
 .garage .bench-tabs { display: flex; gap: 18px; border-bottom: 1px solid #fff4; margin-top: 8px; }
@@ -1056,6 +1064,8 @@ body:not(.touch) .playing:has(.full-beam:not([hidden])) .toast { bottom: 220px; 
   .conditions-page [data-set=sky] { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 720px), (max-height: 630px) {
+  .drive-cities { margin-top: 9px; font-size: 14px; }
+  .drive-cities :is(a, strong) { padding: 6px 3px; }
   .drive-modes { margin-top: 9px; font-size: 14px; }
   .drive-modes :is(a, strong) { padding: 7px 3px; }
   .drive-meter { right: 10px; bottom: 12px; transform: scale(.8); transform-origin: right bottom; }
