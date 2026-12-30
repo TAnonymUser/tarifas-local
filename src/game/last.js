@@ -22,7 +22,7 @@ function read(key) {
 /** The shift to go back to, or null. money, done, good and stars are the earnings, spot is where the cab was, or where an admin wants it. */
 export function recall() {
   const earned = read('tarifas'), spot = sent() || read(STORE), there = [spot?.x, spot?.z, spot?.h].every(Number.isFinite);
-  if (!earned?.done && !there) return null;
+  if (!earned?.done && !there && !(earned?.money < 0) && !earned?.road?.pending) return null;
   const { money = 0, done = 0, good = done, stars = [] } = earned || {};
   return { money, stars, get rank() { return title(RANKS.filter((r) => good >= r.from).at(-1)); }, spot: there ? spot : null };
 }

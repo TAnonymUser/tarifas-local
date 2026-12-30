@@ -73,3 +73,24 @@ test('anybody else rides on', () => {
   more.go(3, 10), more.go(3);
   assert.deepEqual([more.f.state, more.ends], ['ride', []]);
 });
+
+test('debt and an open police order survive a new shift even before a first paying passenger', async () => {
+  const { recall } = await import('./last.js');
+  const { Patrol } = await import('./patrol.js');
+  const f = Object.assign(Object.create(Fares.prototype), {
+    road: {}, money: 7.36, done: 0, good: 0, stars: [], talk: { forget() {} }, rare: { forget() {} },
+  });
+  const p = new Patrol(f);
+  const nav = { under: () => null };
+  const car = { v: 0, side: 0, hits: [{ kind: 'parked', force: 8, own: 8 }] };
+  p.update(.05, car, nav, 0);
+  assert.equal(recall().money, 7.36);
+  for (let i = 0; i < 21; i++) p.update(.05, car, nav, 0);
+  assert.equal(recall().money, -12.64);
+  f.reset();
+  assert.equal(recall().money, -12.64);
+  assert.equal(JSON.parse(localStorage.getItem('tarifas')).road.tickets.length, 1);
+  f.road.pending = { rule: 'red', phase: 'order' };
+  f.reset();
+  assert.equal(JSON.parse(localStorage.getItem('tarifas')).road.pending.rule, 'red');
+});

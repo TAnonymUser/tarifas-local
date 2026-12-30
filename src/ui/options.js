@@ -62,6 +62,7 @@ export class Options {
     if (street && hud.driving) {
       const name = hud.driving.free ? 'Πόλη & κάμερα' : 'Ώρα, καιρός & κάμερα';
       page.append(leads(name + ' <kbd>V</kbd>', (b) => hud.driving.show(sheets, b)));
+      if (hud.patrol) page.append(leads('Τροχαία & κλήσεις', (b) => hud.patrol.show(sheets, b)));
       if (hud.driving.free) page.append(el('p', 'small', 'M για μεταφορά στον χάρτη, R για επαναφορά. Στο Race κράτα Space για νίτρο. Με [ και ] αλλάζεις σχέση στο χειροκίνητο.'));
       else page.append(el('p', 'small', 'Με πελάτη στο ταξί κράτα <kbd>Space</kbd> και μίλησε στα ελληνικά. Δοκίμασε «Πού πάμε;», «Πού στρίβω;» ή «Πόσο ακόμα;». Τα λόγια του πελάτη εμφανίζονται στα ελληνικά.'));
     }

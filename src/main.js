@@ -24,6 +24,9 @@ import { Car } from './cab/drive.js';
 import { localGarage, PAINT } from './cab/tuning.js';
 import { Garage } from './ui/garage.js';
 import { Driving } from './ui/driving.js';
+import { PatrolDisplay } from './ui/patrol.js';
+import { FreeAccount, Patrol } from './game/patrol.js';
+import { Pursuit } from './game/pursuit.js';
 import { Tyres } from './world/tyres.js';
 import { CELL, CENTRE, SOUTH } from '../tools/geo.mjs';
 import { heads, South } from './south.js';
@@ -456,6 +459,7 @@ game.ended = ended;
 /** Out of a place that the driver does not get out of (tips.js): onto the nearest road where nobody stands. by: what holds them. In the traffic they are on one, so a bit further on; and what holds without touching is a slope, and an avenue has none.
     Where the map has ended ('map') it is one of the last streets, on the way back into town. */
 game.free = (by) => {
+  if (game.patrol?.active && by !== 'map') return false;
   const jam = by === 'car', out = by === 'map', all = [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid], { h } = car, { x, z } = out ? inTown(car) : car, clear = (x, z) => !all.some((m) => Math.hypot(m.x - x, m.z - z) < 8 + m.len / 2), ok = (e) => (out ? homeward(e) : by ? e.cls < 5 : e.main) && !nav.shut.off(e), any = (e) => inTheTown(e) && !nav.shut.off(e);
   for (const R of jam ? [20, 35, 55, 80] : [0, 12, 25, 45, 70, 120])
     for (let k = 0; k < (R ? 8 : 1); k++) {
@@ -637,12 +641,15 @@ const tips = (game.tips = new Tips(game, touch));
 const flash = (game.flash = new Flash(sound));
 const last = FREE ? { keep() {} } : new Last(game);
 const driving = hud.driving = localGarage ? new Driving(game, FREE) : null;
+const patrol = game.patrol = localGarage ? new Patrol(FREE ? new FreeAccount() : fares) : null;
+const pursuit = patrol && new Pursuit();
+if (patrol) hud.patrol = new PatrolDisplay(patrol, hud);
 if (FREE) map.moveCab = async (target) => {
   const { x, z } = target;
-  if (!inside(x, z)) return false;
+  if (patrol.active || !inside(x, z)) return false;
   try {
     await pieces.hold('transfer', [{ x, z, wide: 130, side: 130 }]);
-    if (map.pinned !== target) return false;
+    if (patrol.active || map.pinned !== target) return false;
     const spot = nav.nearest(x, z, 120, e => e.fwd.length && !nav.shut.off(e));
     if (!spot) return false;
     await go(target, () => onRoad(spot));
@@ -665,6 +672,7 @@ pad.now = (id) => (id === 'lb' && hud.shop ? 'Enter' : id === 'b' && !map.open ?
 const OVER = -Math.PI; // over the right shoulder: the driver sits on the left
 const gaze = { yaw: 0, pitch: -0.06, ty: 0, tp: -0.06, glance: 0 };
 let playing = false, wasReady = false;
+if (patrol) addEventListener('pagehide', () => { if (playing) patrol.keep(); });
 picture.keep = () => playing && last.keep();
 hud.graphics.now = () => ({ level: about, share: view.scale / view.pace.most, short: view.scale < 0.95, fps: playing && 1000 / stats.ms });
 addEventListener('keydown', (e) => {
@@ -1025,8 +1033,23 @@ function tick(dt, now, real = dt) {
   else input.gas = input.brake = input.steer = 0;
 
   car.snow = weather.snow && !car.roofed;
+  const monitoring = playing && !going && patrol;
+  if (monitoring) patrol.control(car, input);
   if (playing) tyres?.roads(car);
   car.update(dt, input, weather.wet, [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid, ...street.onward.solid]);
+  if (monitoring) {
+    const paused = !!(hud.card || map.open || door.open);
+    if (!paused) {
+      const ticket = patrol.update(dt, car, nav, traffic.time);
+      if (ticket && !FREE) hud.stats(fares);
+      traffic.patrol = pursuit.update(dt, car, patrol, nav);
+      street.police.issuing = patrol.phase === 'ticket';
+    } else {
+      if (patrol.holds) patrol.restrain(car, dt);
+      patrol.clear();
+    }
+    hud.patrol.update(car, paused);
+  }
   if (playing && !going) car.damage?.update(dt, car.hits, car.h);
   if (playing) for (const h of car.hits) sound.crash(h.force), pad.shake(h.force / 9), record.hit(h, car, input), h.by && licence.ran(h);
   if (car.kerb) sound.kerb(car.kerb), pad.shake(car.kerb * 0.3, 70), (car.kerb = 0);
@@ -1123,7 +1146,7 @@ function tick(dt, now, real = dt) {
   freddo.update(dt, playing);
   dial.update(dt, playing);
   moutza.update(dt, playing);
-  sound.update(car, input.gas, weather.felt, weather.wet, traffic.cars);
+  sound.update(car, input.gas, weather.felt, weather.wet, traffic.cars, traffic.patrol);
 
   try {
     street.update(dt, playing);

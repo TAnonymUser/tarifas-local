@@ -3,6 +3,7 @@ import { ROADS } from '#here';
 import { TALK } from '#talk';
 import { Answers } from './answers.js';
 import { bought } from './bought.js';
+import { credit } from './patrol.js';
 import { called } from './driver.js';
 import { walk } from '../actors/gait.js';
 import { look } from '../actors/people.js';
@@ -110,6 +111,7 @@ export class Fares {
     this.state = 'free';
     const s = JSON.parse(localStorage.getItem('tarifas') || '{}');
     this.money = s.money || 0;
+    this.road = s.road || {};
     this.done = s.done || 0;
     this.good = s.good ?? this.done; // fares of three stars or more
     this.stars = s.stars || [];
@@ -139,14 +141,15 @@ export class Fares {
     this.talk = new Talk(this);
   }
   save() {
-    localStorage.setItem('tarifas', JSON.stringify({ money: this.money, done: this.done, good: this.good, stars: this.stars.slice(-30) }));
+    localStorage.setItem('tarifas', JSON.stringify({ money: this.money, done: this.done, good: this.good, stars: this.stars.slice(-30), road: this.road }));
   }
   get rank() {
     return RANKS.filter((r) => this.good >= r.from).length - 1;
   }
   /** Back to the first day. */
   reset() {
-    this.money = this.done = this.good = 0;
+    this.money = Math.min(0, this.money);
+    this.done = this.good = 0;
     this.stars = [];
     this.talk.forget();
     this.rare.forget();
@@ -565,7 +568,7 @@ export class Fares {
       this.waving(near, ahead, bd, dt);
       if (this.stopFor > 2.5 && this.stopFor - dt <= 2.5 && bd < 80) this.g.record.note('nobody', { metres: Math.round(bd) });
       const comes = rank?.fare || (near && !near.rank && this.comes(near, bd) && near); // at a rank it is the queue that says whose turn it is
-      if (comes && speed < 0.6) {
+      if (comes && speed < 0.6 && !this.g.patrol?.active) {
         this.state = 'boarding';
         this.p = comes;
         this.hail = this.hail.filter((q) => q !== comes);
@@ -925,7 +928,7 @@ export class Fares {
   /** Waiting at a red light, behind others or for the police is nobody's fault. */
   stuck() {
     const { car, traffic, street } = this.g, c = Math.cos(car.h), s = Math.sin(car.h);
-    if (street?.police?.holds) return true;
+    if (street?.police?.holds || this.g.patrol?.holds) return true;
     if ([...traffic.cars, ...traffic.cabs].some((o) => { const x = o.x - car.x, z = o.z - car.z, u = x * c + z * s; return u > 2 && u < 10 + (o.len || 4.4) / 2 && Math.abs(z * c - x * s) < 2.4; })) return true;
     return this.red();
   }
@@ -1136,7 +1139,7 @@ export class Fares {
     const half = R.arrow && !R.first && !own?.free ? Math.round(fare * ARROW * 10) / 10 : 0, swap = own?.free ? fare : 0; // what was paid with something else than money
     if (R.turns) this.talk.keep(verdict, times);
     const before = this.rank, extra = R.extra || 0; // promised when the driver would not go there
-    this.money += fare + tip + story + extra - cut - bumps - half - swap;
+    const repaid = credit(this, fare + tip + story + extra - cut - bumps - half - swap);
     this.done++;
     if (stars >= 3) this.good++;
     this.g.record.note('paid', { ...this.progress(R), fare, tip, story, cut, ...(R.hurt && { bumps, hurt: Math.round(R.hurt * 100) / 100 }), half, ...(extra && { extra }), ...(swap && { swap }), tour, stars, times, ...(R.turns && !verdict && { unmarked: true }) });
@@ -1158,7 +1161,7 @@ export class Fares {
     const film = this.tape.cut() ?? this.tape.quick(last), paper = { remark: words(line, TALK), to: plain(R.dest.el.replace(/^(στ[ηο]ν?|στους|στις|στα) /, '')), fare, tour, tip, extra, cut, bumps, half, ...(swap && { swap }), stars, story: R.turns ? { sum: story, times, el: verdict?.title, remark: own ? words(own.line) : verdict?.remark } : null };
     this.slip = this.g.record.session ? { ride: R.key, line, clip: film && { ...film, paper, mark: { x: R.dest.px, z: R.dest.pz }, meter: film.peak?.meter ?? [R.shown, R.tariff], who: R.p, mood: film.peak?.force ? Math.min(-1, R.mood) : R.mood } } : null;
     if (this.slip?.clip) this.g.record.note('film', { of: film.lines ? 'talk' : film.flat ? 'map' : film.peak.force ? 'crash' : 'speed' });
-    hud.receipt({ ...paper, pass, deal, sends: this.slip && (film ? (film.flat ? 'way' : 'clip') : 'slip'), next: this.next, rank: this.rank > before ? { ...this.level, el: title(this.level) } : null });
+    hud.receipt({ ...paper, repaid, pass, deal, sends: this.slip && (film ? (film.flat ? 'way' : 'clip') : 'slip'), next: this.next, rank: this.rank > before ? { ...this.level, el: title(this.level) } : null });
     if (!swap) sound.cash();
     this.goodbye(R, R.dest.walk);
     this.wait = R.turns ? 10 : 5.5;

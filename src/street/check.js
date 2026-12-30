@@ -1,6 +1,5 @@
 // An alcohol test as one sees it: a police car half on the pavement, cones, and for every lane one officer who closes it with a lit baton and one
-// who comes to the driver's window. Where and when is in src/game/check.js, how the other cars queue there in flow.js. Nobody is ever caught, fined
-// or kept: whoever drives on is only shouted at.
+// who comes to the driver's window. The separate local patrol uses the same uniform and gait for a ticket.
 import * as THREE from 'three';
 import { TALK } from '#talk';
 import { skull } from '../actors/body.js';
@@ -61,6 +60,31 @@ export class Police {
     });
     this.near = null;
     for (const p of this.posts) this.play(p, dt, playing);
+    this.ticket(dt);
+  }
+
+  ticket(dt) {
+    const { car, traffic, people } = this.g;
+    if (!this.issuing) {
+      if (this.constable) {
+        this.st.things.drop(this.constable.cap);
+        people.actors = people.actors.filter(w => w !== this.constable);
+        this.constable = null;
+      }
+      return;
+    }
+    const c = Math.cos(car.h), s = Math.sin(car.h);
+    if (!this.constable) {
+      const p = traffic.patrol;
+      const back = p ? Math.min(6, Math.hypot(p.x - car.x, p.z - car.z) - 1) : 4;
+      this.constable = this.uniform(137, car.x - back*c + 1.55*s, car.z - back*s - 1.55*c, car.h, 1, null);
+    }
+    const w = this.constable, dx = car.x + .7*c + 1.55*s - w.x, dz = car.z + .7*s - 1.55*c - w.z;
+    const d = Math.hypot(dx, dz), step = Math.min(d, dt * 2);
+    if (d > .01) w.x += dx * step/d, w.z += dz * step/d;
+    const turn = (d > .4 ? Math.atan2(dz, dx) : car.h + Math.PI/2) - w.h;
+    w.h += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 7);
+    this.stand(w, dt);
   }
 
   // ---- where they are
@@ -116,14 +140,20 @@ export class Police {
     return null;
   }
   officer(p, n, u, v, h, tool) {
-    const { st, g } = this, [x, z] = this.at(p.o, u, v), l = look(dice(p.o.n * 97 + n * 13 + 5));
+    const [x, z] = this.at(p.o, u, v);
+    const w = this.uniform(p.o.n * 97 + n * 13 + 5, x, z, h, n, tool);
+    Object.assign(w, { u, v });
+    p.staff.push(w);
+    return w;
+  }
+  uniform(seed, x, z, h, n, tool) {
+    const { st, g } = this, l = look(dice(seed));
     l.top.set(VEST), l.legs.set(TROUSERS), (l.kind = [BUILD[n % 4], 0, 0, 8]); // 8: a jacket with bright bands, see people.js
-    const w = { u, v, x, z, h, home: h, look: l, phase: n, stride: 0, wave: tool === 'baton' ? SHUT : 0, umbrella: false, tool };
+    const w = { x, z, h, home: h, look: l, phase: n, stride: 0, wave: tool === 'baton' ? SHUT : 0, umbrella: false, tool };
     w.cap = st.things.put('copcap', x, -50, z, 0, { s: l.size, far: 110 });
     if (tool) w.it = st.things.put(tool, x, -50, z, 0, { s: l.size, far: tool === 'baton' ? REACH + 20 : 50 });
     if (tool === 'meter') st.folk.hold.who.add(w);
     else g.people.actors.push(w);
-    p.staff.push(w);
     return w;
   }
   leave(p) {

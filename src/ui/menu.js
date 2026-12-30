@@ -60,9 +60,9 @@ function wrongKey({ error, why }) {
 function old({ money, stars, rank, spot }) {
   const mean = stars.length ? stars.reduce((a, b) => a + b, 0) / stars.length : 5, { ride } = spot || {};
   const where = spot?.street ? `${spot.street}.` : '', rider = ride ? ` Μέσα περιμένει ${ride.p.woman ? 'μια πελάτισσα' : 'ένας πελάτης'} για ${bare(ride.dest.el)}.` : '';
-  return `<div class="old"><p><b>Η βάρδια σας</b><strong>${euro(money)}</strong><span>★ ${mean.toFixed(1).replace('.', ',')}</span><span class="rank">${esc(rank)}</span></p>
+  return `<div class="old"><p><b>Η βάρδια σας</b><strong>${money < 0 ? 'Χρέος ' + euro(-money) : euro(money)}</strong><span>★ ${mean.toFixed(1).replace('.', ',')}</span><span class="rank">${esc(rank)}</span></p>
     ${where || rider ? `<p>${esc((where + rider).trim())}</p>` : ''}
-    <p class="wipe">Ξεκινάτε από την αρχή. Η παλιά βάρδια σβήνεται μόλις πατήσετε το κουμπί.</p></div>`;
+    <p class="wipe">Ξεκινάτε από την αρχή. Η παλιά βάρδια σβήνεται μόλις πατήσετε το κουμπί.${money < 0 ? ' Το χρέος παραμένει.' : ''}</p></div>`;
 }
 
 /** Where else one can drive: road signs over the street outside, one for each city. A link like any other: whoever wants it in a new tab gets it. The post stands in the street: street/onward.js. */

@@ -201,7 +201,7 @@ export class Sound {
     g.filter = b;
     return g;
   }
-  update(car, gas, rain, wet, cars) {
+  update(car, gas, rain, wet, cars, patrol) {
     if (!this.ctx) return;
     const t = this.now, set = (p, v) => p.setTargetAtTime(v, t, 0.06);
     const voice = motor(car.kit), sp = Math.abs(car.v);
@@ -268,7 +268,10 @@ export class Sound {
     set(this.wind.gain, wind.volume);
     set(this.wind.filter.frequency, wind.pitch);
     let nearest = 185, rescue;
-    if (cars) for (const c of cars) if (c.look === AMBULANCE) {
+    if (patrol?.siren) {
+      nearest = Math.min(185, Math.hypot(car.x - patrol.x, car.z - patrol.z));
+      rescue = patrol;
+    } else if (cars) for (const c of cars) if (c.look === AMBULANCE) {
       const d = Math.hypot(car.x - c.x, car.z - c.z);
       if (d < nearest) nearest = d, rescue = c;
     }
@@ -276,7 +279,7 @@ export class Sound {
       const x = rescue.x - car.x, z = rescue.z - car.z, d = Math.max(nearest, 1);
       const along = h => (x * Math.cos(h) + z * Math.sin(h)) / d;
       const closing = car.v * along(car.h) - rescue.v * along(rescue.h);
-      const pitch = 860 + 288 * Math.sin(t * (nearest < 40 ? 8.6 : 3.4));
+      const pitch = rescue === patrol ? (Math.sin(t * 9) > 0 ? 980 : 650) : 860 + 288 * Math.sin(t * (nearest < 40 ? 8.6 : 3.4));
       set(this.siren.frequency, pitch * (1 + Math.max(-60, Math.min(60, closing)) / 343));
       set(this.sirenPan.pan, .93 * (z * Math.cos(car.h) - x * Math.sin(car.h)) / d);
     }

@@ -259,10 +259,11 @@ export class Hud {
     if (t) this.pr.classList.toggle('no', !!n);
     this.pr.classList.toggle('on', !!t);
   }
-  /** What the shift has brought. Nothing before the first passenger has paid. */
+  /** A ticket can leave a debt even before the first fare. */
   stats(f) {
-    this.st.hidden = !f.done;
-    this.st.innerHTML = `<b>${euro(f.money)}</b><span>★ ${f.rating.toFixed(1).replace('.', ',')}</span>`;
+    this.st.hidden = !f.done && !(f.money < 0);
+    this.st.innerHTML = (f.money < 0 ? `<b class="owed">Χρέος ${euro(-f.money)}</b>` : `<b>${euro(f.money)}</b>`) +
+      (f.done ? `<span>★ ${f.rating.toFixed(1).replace('.', ',')}</span>` : '');
   }
   /** Whose advert the car radio plays, for as long as it does: one line that opens their page. what: { name, link }, or nothing. */
   advert(what) {
@@ -337,6 +338,7 @@ export class Hud {
     this.rc.innerHTML = `<span class="shut"><button aria-label="Κλείσιμο">×</button></span><h2>ΑΠΟΔΕΙΞΗ</h2><p>${esc(r.to)}</p><hr>
       ${row(r.tour ? 'Κούρσα, χωρίς τις βόλτες' : 'Κούρσα', euro(r.fare))}${r.tip ? row('Τιπ', euro(r.tip)) : ''}${r.extra ? row('Παζάρι', euro(r.extra)) : ''}${story?.sum ? row(`Ιστορίες ${x(story.times)}`, euro(story.sum)) : ''}${r.cut ? row('Ρωτήσατε τον δρόμο', '−' + euro(r.cut)) : ''}${r.bumps ? row('Τρακαρίσματα', '−' + euro(r.bumps)) : ''}${r.half ? row('Το βέλος', '−' + euro(r.half)) : ''}${r.swap ? row(SWAP.what, '−' + euro(r.swap)) : ''}
       <div class="total"><span>ΣΥΝΟΛΟ</span><span>${euro(r.fare + r.tip + (r.extra || 0) + (story?.sum || 0) - r.cut - (r.bumps || 0) - r.half - (r.swap || 0))}</span></div>${r.swap ? SWAP.seen.map(([a, b]) => row(a, b)).join('') : ''}
+      ${r.repaid ? row('Από αυτά για το χρέος', euro(r.repaid)) : ''}
       <p class="stars" aria-label="${r.stars} στα 5">${'★'.repeat(Math.floor(r.stars))}${r.stars % 1 ? '½' : ''}</p>
       ${r.rank ? `<p class="rank"><b>${r.rank.el}</b><br>${r.rank.what}</p>` : ''}${story?.el ? `<div class="tale"><b>«${esc(story.el)}»</b>${story.remark ? `<i>${esc(story.remark)}</i>` : ''}</div>` : r.remark ? `<div class="tale"><b>«${esc(r.remark)}»</b></div>` : ''}
       ${!r.rank && r.next?.fares === 1 ? `<p class="next">Μία καλή κούρσα ακόμη για «${r.next.el}»</p>` : ''}${r.deal ? `<p class="charge deal">Δύο ώρες στο τιμόνι. Πάσο ${r.deal.days} ημερών για εσάς: <b>${r.deal.price}</b> αντί για ${r.deal.was}. <button>${cap('lb', 'Enter')}Δείτε το</button></p>` : r.pass ? `<p class="charge">Η κουβέντα χρεώνεται χωριστά. <button>${cap('lb', 'Enter')}Πάσο από ${r.pass}</button></p>` : ''}${r.sends ? `<button><kbd>P</kbd>${SENDS[r.sends]}</button>` : ''}`;

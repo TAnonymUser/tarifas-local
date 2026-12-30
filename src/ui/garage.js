@@ -88,7 +88,7 @@ export class Garage {
   }
   show(sheets, from, driving = false) {
     const e = sheets.show('garage', from, `<div class="page"><div class="bench">
-      <header><div><small>LOCAL 2.0 · ALPHA 1</small><h2>Γκαράζ</h2><strong></strong></div>${drawing}</header>
+      <header><div><small>LOCAL 2.0 · ALPHA 2</small><h2>Γκαράζ</h2><strong></strong></div>${drawing}</header>
       <div class="results" aria-live="polite">
         <div><span>Τελική</span><b></b> km/h</div>
         <div><span>0–100 km/h</span><b></b> δευτ.</div>

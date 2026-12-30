@@ -60,6 +60,10 @@ export class Driving {
       b.onclick = async () => {
         const to = map.pinned;
         if (!to || b.disabled) return;
+        if (game.patrol?.active) {
+          to.el = 'Πρώτα ολοκλήρωσε τον έλεγχο της Τροχαίας';
+          return;
+        }
         b.disabled = true;
         b.textContent = 'Φόρτωση…';
         try {
@@ -112,6 +116,7 @@ export class Driving {
   }
   recover() {
     const { car, hud, free } = this.game;
+    if (this.game.patrol?.active) return hud.toast('Σταμάτησε για τον έλεγχο της Τροχαίας', 2);
     const ok = free('car');
     if (ok) {
       car.charge = 1;
