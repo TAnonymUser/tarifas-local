@@ -1,30 +1,32 @@
 <p align="center">
-  <a href="https://github.com/TAnonymUser/tarifas-local/archive/refs/tags/v1.0.0.zip"><strong>Κατέβασε το παιχνίδι · ZIP</strong></a> ·
+  <a href="https://github.com/TAnonymUser/tarifas-local/archive/refs/tags/v2.0.0.zip"><strong>Κατέβασε το παιχνίδι · ZIP</strong></a> ·
   <a href="#windows">Windows</a> ·
   <a href="#macos">macOS</a> ·
-  <a href="https://github.com/TAnonymUser/tarifas-local/releases/tag/v1.0.0">Έκδοση 1.0.0</a> ·
+  <a href="https://github.com/TAnonymUser/tarifas-local/releases/tag/v2.0.0">Έκδοση 2.0.0</a> ·
   <a href="CHANGELOG.md">Ιστορικό αλλαγών</a>
 </p>
 
 <h1 align="center">
-  <a href="https://github.com/TAnonymUser/tarifas-local/releases/download/v1.0.0/Tarifas-Share.mp4"><img src="docs/screenshots/video.jpg" width="100%" alt="Ταρίφας Local · Αθήνα και Θεσσαλονίκη — Κατέβασε το βίντεο με το κίτρινο ταξί στη βρεγμένη παραλιακή του Φαλήρου"></a>
+  <a href="https://github.com/TAnonymUser/tarifas-local/releases/download/v2.0.0/Tarifas-Share.mp4"><img src="docs/screenshots/video.jpg" width="100%" alt="Ταρίφας Local · Αθήνα και Θεσσαλονίκη — Κατέβασε το βίντεο με το κίτρινο ταξί στη βρεγμένη παραλιακή του Φαλήρου"></a>
 </h1>
 
 <p align="center">
-  <a href="https://github.com/TAnonymUser/tarifas-local/releases/download/v1.0.0/Tarifas-Share.mp4"><strong>▶ Βίντεο παιχνιδιού · 1:18 · MP4 720p</strong></a> ·
-  <a href="https://github.com/TAnonymUser/tarifas-local/releases/download/v1.0.0/Tarifas-Local.mp4">Λήψη Full HD</a>
+  <a href="https://github.com/TAnonymUser/tarifas-local/releases/download/v2.0.0/Tarifas-Share.mp4"><strong>▶ Βίντεο παιχνιδιού · 1:18 · MP4 720p</strong></a> ·
+  <a href="https://github.com/TAnonymUser/tarifas-local/releases/download/v2.0.0/Tarifas-Local.mp4">Λήψη Full HD</a>
 </p>
 
 **«Πού πάμε;»** Μίλα στον πελάτη στα ελληνικά και βρες τον δρόμο από τις πινακίδες. Αν προτιμάς την ελεύθερη οδήγηση, πείραξε το ταξί στο γκαράζ και μέτρησε το 0–100. Παίζεις στον browser σου, **χωρίς κλειδί API**.
 
 Ο **Ταρίφας · Local** είναι ανεπίσημη έκδοση του [Ταρίφα](https://github.com/christosporios/tarifas) του [Christos Porios](https://github.com/christosporios) και των συντελεστών του. Οι δύο πόλεις και η βάση του παιχνιδιού τρέχουν στον υπολογιστή σου.
 
-> **Υπό ανάπτυξη · 2.0.0-alpha.2**
+> **Νέα στην έκδοση 2.0.0 · Τροχαία και συνεργείο**
 >
-> Στην τοπική έκδοση, αν αγνοήσεις το σήμα της [Τροχαίας](LOCAL.md#τροχαία), το περιπολικό σε καταδιώκει και σε ακινητοποιεί. Από το **Esc → Τροχαία & κλήσεις** βλέπεις την αιτία, το πρόστιμο και το χρέος σου. Οι συγκρούσεις επηρεάζουν την οδήγηση και το [Συνεργείο](LOCAL.md#συνεργείο) επισκευάζει δωρεάν το ταξί. Το δημόσιο ZIP στην κορυφή παραμένει στην έκδοση 1.0.0.
+> Αν αγνοήσεις το σήμα της [Τροχαίας](LOCAL.md#τροχαία), το περιπολικό σε καταδιώκει και σε ακινητοποιεί. Στο **Esc → Τροχαία & κλήσεις** βλέπεις τις πέντε τελευταίες κλήσεις και το χρέος σου. Μετά από σύγκρουση άνοιξε το **Esc → Γκαράζ → [Συνεργείο](LOCAL.md#συνεργείο)** για διάγνωση και δωρεάν επισκευή.
 
 <details>
 <summary>Τι θα δεις στο βίντεο</summary>
+
+Το βίντεο γυρίστηκε πριν προστεθούν οι καταδιώξεις και το συνεργείο.
 
 | Χρόνος | Σκηνή |
 | --- | --- |
@@ -38,6 +40,7 @@
 <p align="center">
   <a href="#εκκίνηση">Εκκίνηση</a> ·
   <a href="#φωνή-οδηγού">Φωνή οδηγού</a> ·
+  <a href="#τροχαία">Τροχαία</a> ·
   <a href="#γκαράζ">Γκαράζ</a> ·
   <a href="#χειρισμός">Χειρισμός</a> ·
   <a href="#αν-κάτι-δεν-λειτουργεί">Βοήθεια</a>
@@ -45,18 +48,18 @@
 
 ## Εγκατάσταση
 
-Χρειάζεσαι **Node.js 24.x με npm**, browser με **WebGL 2** και σύνδεση στο διαδίκτυο για την πρώτη εγκατάσταση. Το [ZIP της έκδοσης 1.0.0](https://github.com/TAnonymUser/tarifas-local/archive/refs/tags/v1.0.0.zip) περιλαμβάνει τους χάρτες, τα μοντέλα και τις φωνές των πελατών. Το [μικρόφωνο](#φωνή-οδηγού) είναι προαιρετικό.
+Χρειάζεσαι **Node.js 24.x με npm**, browser με **WebGL 2** και σύνδεση στο διαδίκτυο για την πρώτη εγκατάσταση. Το [ZIP της έκδοσης 2.0.0](https://github.com/TAnonymUser/tarifas-local/archive/refs/tags/v2.0.0.zip) περιλαμβάνει τους χάρτες, τα μοντέλα και τις φωνές των πελατών. Το [μικρόφωνο](#φωνή-οδηγού) είναι προαιρετικό.
 
 ### Windows
 
 1. Σε **Windows 10 ή 11 x64**, εγκατέστησε το [Node.js 24](https://nodejs.org/dist/latest-v24.x/) από το αρχείο που τελειώνει σε `-x64.msi`. Κράτησε ενεργά το npm και την προσθήκη στο PATH.
-2. [Κατέβασε το παιχνίδι](https://github.com/TAnonymUser/tarifas-local/archive/refs/tags/v1.0.0.zip). Με δεξί κλικ στο ZIP διάλεξε **Εξαγωγή όλων**.
+2. [Κατέβασε το παιχνίδι](https://github.com/TAnonymUser/tarifas-local/archive/refs/tags/v2.0.0.zip). Με δεξί κλικ στο ZIP διάλεξε **Εξαγωγή όλων**.
 3. Άνοιξε τον φάκελο που περιέχει το `package.json` και κάνε διπλό κλικ στο **Tarifas.cmd**. Περίμενε να ανοίξει ο browser.
 
 ### macOS
 
 1. Εγκατέστησε το [Node.js 24](https://nodejs.org/dist/latest-v24.x/) από το αρχείο `.pkg`.
-2. [Κατέβασε το παιχνίδι](https://github.com/TAnonymUser/tarifas-local/archive/refs/tags/v1.0.0.zip). Αν βλέπεις ακόμη το ZIP, κάνε διπλό κλικ για αποσυμπίεση.
+2. [Κατέβασε το παιχνίδι](https://github.com/TAnonymUser/tarifas-local/archive/refs/tags/v2.0.0.zip). Αν βλέπεις ακόμη το ZIP, κάνε διπλό κλικ για αποσυμπίεση.
 3. Στον φάκελο του παιχνιδιού κάνε διπλό κλικ στο **Tarifas.command**. Περίμενε να ανοίξει ο browser.
 
 Την πρώτη φορά ο εκκινητής εγκαθιστά τα πακέτα με `npm ci` και ετοιμάζει τις δύο πόλεις με `npm run build:local`. Το παράθυρο πρέπει να μείνει ανοιχτό. Αν προτιμάς το τερματικό, τρέξε `node tools/local.mjs --setup` μέσα στον αποσυμπιεσμένο φάκελο.
@@ -204,6 +207,12 @@ npm run local
 | «Πάμε καλά;» | Αν είσαι στον σωστό δρόμο |
 
 Η βοήθεια για τη διαδρομή μπορεί να μειώσει το φιλοδώρημα. Η τοπική λειτουργία αναγνωρίζει συγκεκριμένες ερωτήσεις και χρησιμοποιεί έτοιμες ατάκες με βάση την κούρσα. Ο ήχος περνά από τον browser στον τοπικό διακομιστή για αναγνώριση στη μνήμη. Το παιχνίδι δεν αποθηκεύει την ηχογράφηση ή τη μεταγραφή σου σε αυτή τη λειτουργία.
+
+## Τροχαία
+
+Με το σήμα στάσης φρέναρε με <kbd>S</kbd> ή <kbd>↓</kbd> και μείνε ακίνητος για ένα δευτερόλεπτο. Αν συνεχίσεις για 8 δευτερόλεπτα, η Τροχαία προσθέτει 20 € στο πρόστιμο και ξεκινά καταδίωξη. Μετά από άλλα 12 δευτερόλεπτα σε σταματά υποχρεωτικά. Με <kbd>B</kbd> βλέπεις το περιπολικό πίσω σου.
+
+Το ποσό που δεν καλύπτει το ταμείο γίνεται χρέος. Στη βάρδια το εξοφλείς με τις επόμενες κούρσες. Στην ελεύθερη οδήγηση έχεις ξεχωριστό ταμείο και κερδίζεις 5 € ανά 500 μέτρα εντός ορίου, εκτός ελέγχου. [Δες τις παραβάσεις και τα πρόστιμα του παιχνιδιού](LOCAL.md#τροχαία).
 
 ## Γκαράζ
 
